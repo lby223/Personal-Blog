@@ -1,0 +1,40 @@
+﻿# WitchBlog：统一入口网关（:8080）
+# - 网关自身负责：/admin* 后台静态 + 入口口令 + CSP；/api/*、/file-system/* 反代；其余转前台
+# - 这里放"需要按主机头/路径特判、或在网关之前就要生效"的规则
+# 迁移服务器时只需改监听地址（均在本机）。
+
+# 站点地图：Next 只在根路径生成（/sitemap.xml），但会判断 Host 是否本机而重定向
+handle /sitemap.xml {
+	reverse_proxy 127.0.0.1:8686 {
+		header_up Host {env.PUBLIC_HOST}
+		header_down -Server
+	}
+}
+
+handle /admin* {
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Host {http.request.host}
+		header_up X-Forwarded-Proto {scheme}
+		header_down -Server
+	}
+}
+
+handle /file-system/* {
+	uri strip_prefix /file-system
+	rewrite * /witchcat-files{uri}
+	reverse_proxy 127.0.0.1:9000 {
+		header_up Host 127.0.0.1:9000
+		header_down -Server
+	}
+}
+
+# /api/v1/rss、/api/rss、/rss/feed 由网关内部特判，统一回到任一入口。
+handle {
+	reverse_proxy 127.0.0.1:8080 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Host {http.request.host}
+		header_up X-Forwarded-Proto {scheme}
+		header_down -Server
+	}
+}

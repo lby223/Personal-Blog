@@ -1,0 +1,61 @@
+# ==================== 密钥与凭据 ====================
+# 含真实密钥的环境文件，严禁入库（模板文件保留）
+.env
+.env.*
+!.env.example
+!.env.local.example
+!.env.production.example
+*.pem
+*.key
+*.crt
+secrets/
+# 备份里可能含明文密钥
+*.bak-*
+backups/
+
+# ==================== 依赖 ====================
+node_modules/
+.pnpm-store/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.python-version
+
+# ==================== 构建产物 ====================
+# 注意：web/ 是 Next.js standalone 运行目录，但同样可重建，不入库
+dist/
+.next/
+out/
+build/
+web/
+web.backup/
+web-src/node_modules/
+.contentlayer/
+*.tsbuildinfo
+
+# ==================== 运行时数据 ====================
+logs/
+storage/
+uploads/
+data/
+*.log
+*.db
+*.sqlite3
+
+# ==================== 缓存与临时 ====================
+.cache/
+.pytest_cache/
+.mypy_cache/
+.npm/
+*.tmp
+*.temp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# ==================== 编辑器 ====================
+.vscode/
+.idea/
