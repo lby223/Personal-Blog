@@ -9,7 +9,7 @@ export MYSQL_DB
 export DATABASE_URL="${DATABASE_URL:-mysql+pymysql://${MYSQL_USER}:${MYSQL_PASSWORD}@127.0.0.1:${MYSQL_HOST_PORT:-3306}/${MYSQL_DB}?charset=utf8mb4}"
 PORT="${WITCHBLOG_API_PORT:-8000}"
 API="http://127.0.0.1:${PORT}/api/v1"
-PY="${WITCHBLOG_VENV:-/srv/witchblog/api/.venv}/bin/python"
+PY="${WITCHBLOG_VENV:-/srv/witchblog/backend/.venv}/bin/python"
 NAME="${1:?usage: create-admin.sh <username> <email> <password>}"
 EMAIL="${2:?usage: create-admin.sh <username> <email> <password>}"
 PASS="${3:?usage: create-admin.sh <username> <email> <password>}"

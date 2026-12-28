@@ -115,10 +115,10 @@ esac
 if [ -n "${SECRET_KEY:-}" ] && [ "${#SECRET_KEY}" -lt 32 ]; then bad "SECRET_KEY 太短（建议 64 位随机串）"; fi
 
 say "-- 目录与权限"
-for d in /srv/witchblog/backend /srv/witchblog/web /srv/witchblog/admin /srv/witchblog/deploy /srv/witchblog/backups; do
+for d in /srv/witchblog/backend /srv/witchblog/frontend /srv/witchblog/frontend-dist /srv/witchblog/admin /srv/witchblog/deploy /srv/witchblog/backups; do
   [ -d "$d" ] && ok "目录存在: $d" || bad "目录缺失: $d"
 done
-[ -x /srv/witchblog/api/.venv/bin/python ] && ok "后端虚拟环境存在" || bad "后端虚拟环境缺失: /srv/witchblog/api/.venv"
+[ -x /srv/witchblog/backend/.venv/bin/python ] && ok "后端虚拟环境存在" || bad "后端虚拟环境缺失: /srv/witchblog/backend/.venv"
 if [ -f /etc/witchblog/admin-access.json ]; then
   ok "后台入口口令文件: $(stat -c '%a %U:%G' /etc/witchblog/admin-access.json)"
 else

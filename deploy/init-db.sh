@@ -3,7 +3,7 @@
 # 绕过应用启动时按 class_registry 乱序建表导致的 FK 依赖失败。
 set -euo pipefail
 APP_DIR="${WITCHBLOG_API_DIR:-/srv/witchblog/backend}"
-PY="${WITCHBLOG_VENV:-/srv/witchblog/api/.venv}/bin/python"
+PY="${WITCHBLOG_VENV:-/srv/witchblog/backend/.venv}/bin/python"
 ENV_FILE="${WITCHBLOG_ENV_FILE:-/etc/witchblog/witchblog.env}"
 
 if [ -f "$ENV_FILE" ]; then

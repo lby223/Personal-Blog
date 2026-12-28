@@ -3,7 +3,7 @@
 set -uo pipefail
 echo "== config fields"
 cd /srv/witchblog/backend
-/srv/witchblog/api/.venv/bin/python - <<'PY'
+/srv/witchblog/backend/.venv/bin/python - <<'PY'
 import os
 for k in ("MINIO_ROOT_ACCESS_KEY", "MINIO_ROOT_SECRET_KEY"):
     os.environ.setdefault(k, "x")
@@ -12,7 +12,7 @@ print("root_ak_set:", bool(getattr(settings, "MINIO_ROOT_ACCESS_KEY", "")), "roo
 print("endpoint:", settings.MINIO_ENDPOINT, "bucket:", settings.MINIO_BUCKET_NAME)
 PY
 echo "== policy readback via root"
-/srv/witchblog/api/.venv/bin/python /srv/witchblog/deploy/set-bucket-policy.py
+/srv/witchblog/backend/.venv/bin/python /srv/witchblog/deploy/set-bucket-policy.py
 echo "== API health"
 systemctl is-active witchblog-api
 curl -s -m 5 -o /dev/null -w "site-config %{http_code}\n" http://127.0.0.1:8000/api/v1/site-config/public

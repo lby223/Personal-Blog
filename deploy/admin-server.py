@@ -34,7 +34,7 @@ API_ORIGIN = os.getenv("API_ORIGIN", "http://127.0.0.1:8000").rstrip("/")
 STORAGE_ORIGIN = os.getenv("STORAGE_ORIGIN", "http://127.0.0.1:9000").rstrip("/")
 STORAGE_PREFIX = os.getenv("STORAGE_PREFIX", "/file-system")
 PUBLIC_BUCKET = os.getenv("PUBLIC_BUCKET", "witchcat-files")
-STATIC_ROOT = Path(os.getenv("STATIC_ROOT", "/srv/witchblog/admin")).resolve()
+STATIC_ROOT = Path(os.getenv("STATIC_ROOT", "/srv/witchblog/admin/dist")).resolve()
 ADMIN_PASS_FILE = os.getenv("ADMIN_PASS_FILE", "/etc/witchblog/admin-access.json")
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "0") == "1"
 UPSTREAM_TIMEOUT = float(os.getenv("UPSTREAM_TIMEOUT", "120"))
