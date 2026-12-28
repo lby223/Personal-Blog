@@ -91,7 +91,7 @@ fi
 log "创建系统用户与目录"
 id -u witchblog >/dev/null 2>&1 || useradd --system --home /srv/witchblog --shell /usr/sbin/nologin witchblog
 id -u rustfs >/dev/null 2>&1 || useradd --system --home /var/lib/rustfs --shell /usr/sbin/nologin rustfs
-install -d -o witchblog -g witchblog /srv/witchblog/{backend,web,admin,deploy,backups,api}
+install -d -o witchblog -g witchblog /srv/witchblog/{backend,frontend,frontend-dist,admin,admin/dist,deploy,backups}
 install -d -m 700 -o root -g root /etc/witchblog
 
 log "恢复配置与环境文件"
@@ -175,7 +175,7 @@ for part in backend web admin; do
 done
 
 # 后端虚拟环境：包里的 .venv 由 $VENV_PY_MAJOR 创建，直接复用即可；不通过则按 requirements 重建。
-VENV=/srv/witchblog/api/.venv
+VENV=/srv/witchblog/backend/.venv
 [ -f "$RELEASE/api-venv.tar.gz" ] && tar -xzf "$RELEASE/api-venv.tar.gz" -C /srv/witchblog
 [ -f "$VENV/pyvenv.cfg" ] && sed -i "s#^home = .*#home = /usr/bin#" "$VENV/pyvenv.cfg"
 PYBIN="$PY_ROOT/bin/python$VENV_PY_MAJOR"
@@ -192,7 +192,7 @@ if ! "$VENV/bin/python3" -c 'import fastapi, sqlalchemy, pymysql, redis' >/dev/n
 fi
 "$VENV/bin/python3" -c 'import fastapi, sqlalchemy, pymysql, redis' >/dev/null 2>&1 || die "后端依赖不完整"
 log "后端解释器：$("$VENV/bin/python3" -c 'import sys;print(sys.version.split()[0])')"
-chown -R witchblog:witchblog /srv/witchblog/backend /srv/witchblog/web /srv/witchblog/admin /srv/witchblog/api
+chown -R witchblog:witchblog /srv/witchblog/backend /srv/witchblog/frontend /srv/witchblog/frontend-dist /srv/witchblog/admin
 
 log "恢复 systemd 服务与 Caddy 路由"
 for unit in witchblog-api.service witchblog-web.service witchblog-admin.service rustfs.service; do
@@ -211,7 +211,7 @@ elif [ ! -f /etc/caddy/Caddyfile ]; then
 fi
 # 网关需要知道前台 public 目录（Next standalone 不托管 public）
 if [ -f /etc/systemd/system/witchblog-admin.service ] && ! grep -q "PUBLIC_ROOT" /etc/systemd/system/witchblog-admin.service; then
-  sed -i "\#^Environment=STATIC_ROOT=#a Environment=PUBLIC_ROOT=/srv/witchblog/web/public" /etc/systemd/system/witchblog-admin.service
+  sed -i "\#^Environment=STATIC_ROOT=#a Environment=PUBLIC_ROOT=/srv/witchblog/frontend-dist/public" /etc/systemd/system/witchblog-admin.service
 fi
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 systemctl daemon-reload

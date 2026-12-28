@@ -46,10 +46,10 @@ DEFAULT_LOCALE = os.getenv("DEFAULT_LOCALE", "zh")
 STORAGE_ORIGIN = os.getenv("STORAGE_ORIGIN", "http://127.0.0.1:9000").rstrip("/")
 STORAGE_PREFIX = os.getenv("STORAGE_PREFIX", "/file-system")
 PUBLIC_BUCKET = os.getenv("PUBLIC_BUCKET", "witchcat-files")
-STATIC_ROOT = Path(os.getenv("STATIC_ROOT", "/srv/witchblog/admin")).resolve()
+STATIC_ROOT = Path(os.getenv("STATIC_ROOT", "/srv/witchblog/admin/dist")).resolve()
 # 前台构建产物里的 public 目录（/assets、/favicon 等）。Next standalone 不托管 public，
 # 由本网关直接发文件，省掉到 Next 的一次往返。
-PUBLIC_ROOT = Path(os.getenv("PUBLIC_ROOT", "")).resolve() if os.getenv("PUBLIC_ROOT") else None
+PUBLIC_ROOT = Path(os.getenv("PUBLIC_ROOT", "/srv/witchblog/frontend-dist/public")).resolve() if os.getenv("PUBLIC_ROOT") else None
 ADMIN_PASS_FILE = os.getenv("ADMIN_PASS_FILE", "/etc/witchblog/admin-access.json")
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "0") == "1"
 UPSTREAM_TIMEOUT = float(os.getenv("UPSTREAM_TIMEOUT", "120"))

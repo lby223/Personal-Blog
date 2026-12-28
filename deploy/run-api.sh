@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 APP_DIR="${WITCHBLOG_API_DIR:-/srv/witchblog/backend}"
-VENV="${WITCHBLOG_VENV:-/srv/witchblog/api/.venv}"
+VENV="${WITCHBLOG_VENV:-/srv/witchblog/backend/.venv}"
 PY="$VENV/bin/python"
 ENV_FILE="${WITCHBLOG_ENV_FILE:-/etc/witchblog/witchblog.env}"
 PUBLIC_SCHEME="${PUBLIC_SCHEME:-http}"

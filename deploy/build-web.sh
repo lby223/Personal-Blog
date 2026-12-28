@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# 从源码目录构建并发布 Next.js 前台到 /srv/witchblog/web。
+# 从源码目录构建并发布 Next.js 前台到 /srv/witchblog/frontend-dist。
 # 采用"全新目录 + 原子切换"，发布失败自动回滚，不会破坏正在运行的版本。
 #
 # 用法：sudo ./build-web.sh
 # 可覆盖的环境变量：
-#   WITCHBLOG_WEB_SRC   源码目录（默认 /srv/witchblog/web-src）
-#   WITCHBLOG_WEB_DIR   发布目录（默认 /srv/witchblog/web）
+#   WITCHBLOG_WEB_SRC   源码目录（默认 /srv/witchblog/frontend）
+#   WITCHBLOG_WEB_DIR   发布目录（默认 /srv/witchblog/frontend-dist）
 #   WEB_BUILD_MEMORY    构建时 Node 内存上限 MB（默认 900，小内存机器别调太高）
 set -euo pipefail
 
-SRC_DIR="${WITCHBLOG_WEB_SRC:-/srv/witchblog/web-src}"
-OUT_DIR="${WITCHBLOG_WEB_DIR:-/srv/witchblog/web}"
+SRC_DIR="${WITCHBLOG_WEB_SRC:-/srv/witchblog/frontend}"
+OUT_DIR="${WITCHBLOG_WEB_DIR:-/srv/witchblog/frontend-dist}"
 BUILD_USER="${WITCHBLOG_USER:-witchblog}"
 NODE_BIN="${NODE_BIN:-/usr/bin/node}"
 NPM_BIN="${NPM_BIN:-/usr/local/bin/npm}"
