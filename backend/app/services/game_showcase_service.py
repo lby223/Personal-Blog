@@ -158,6 +158,7 @@ class GameShowcaseService:
         steam_id: str,
         import_all: bool = True,
         default_status: str = "want_play",
+        progress=None,
     ) -> Dict:
         """
         从 Steam 批量导入游戏
@@ -166,6 +167,8 @@ class GameShowcaseService:
             steam_id: Steam 64位用户ID
             import_all: 是否导入全部游戏（False 则只导入有游玩时长的）
             default_status: 导入时的默认状态
+            progress: 可选回调，签名 progress(done, total, message)，
+                      用于后台任务向前端上报进度
 
         Returns:
             导入报告
@@ -195,9 +198,15 @@ class GameShowcaseService:
 
         logger.info(f"开始从 Steam 导入 {len(games)} 个游戏...")
 
+        if progress:
+            progress(0, len(games), f"待导入 {len(games)} 个游戏")
+
         # 批量获取游戏详情
         appids = [str(g.get("appid")) for g in games]
         details_map = await steam_svc.get_games_details_batch(appids)
+
+        if progress:
+            progress(0, len(games), "已获取游戏详情，开始写库")
 
         # 一次性取回已有游戏，避免循环内逐条 SELECT（N+1）
         existing_map = {
@@ -207,7 +216,7 @@ class GameShowcaseService:
             .all()
         }
 
-        for game in games:
+        for index, game in enumerate(games, start=1):
             appid = str(game.get("appid", ""))
 
             try:
@@ -229,6 +238,10 @@ class GameShowcaseService:
                 logger.error(f"导入游戏失败 (appid={appid}): {e}")
                 result["failed"] += 1
 
+            # 每 10 个上报一次，避免过于频繁地触发前端重渲染
+            if progress and index % 10 == 0:
+                progress(index, len(games), f"已处理 {index}/{len(games)}")
+
         try:
             self.db.commit()
             logger.info(
@@ -239,6 +252,13 @@ class GameShowcaseService:
             self.db.rollback()
             logger.error(f"提交导入数据失败: {e}")
             raise
+
+        if progress:
+            progress(
+                len(games),
+                len(games),
+                f"导入完成: 新增 {result['imported']}, 更新 {result['updated']}",
+            )
 
         return result
 

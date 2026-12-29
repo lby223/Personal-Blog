@@ -78,7 +78,10 @@ def client_ip(request) -> str:
         xff = request.headers.get("x-forwarded-for")
         if xff:
             parts = [p.strip() for p in xff.split(",") if p.strip()]
-            if len(parts) >= hops:
+            if len(parts) >= hops and parts[-hops]:
                 return parts[-hops]
 
-    return request.client.host if request.client else "unknown"
+    # 传输层地址是最后的兜底：request_logs.ip_address 为 NOT NULL，
+    # 返回 None 会让整批请求日志写入失败（连带丢掉同一批里的其他记录）。
+    peer = request.client.host if request.client else None
+    return peer or "unknown"
