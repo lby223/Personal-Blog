@@ -13,7 +13,9 @@ SRC_DIR="${WITCHBLOG_WEB_SRC:-/srv/witchblog/frontend}"
 OUT_DIR="${WITCHBLOG_WEB_DIR:-/srv/witchblog/frontend-dist}"
 BUILD_USER="${WITCHBLOG_USER:-witchblog}"
 NODE_BIN="${NODE_BIN:-/usr/bin/node}"
-NPM_BIN="${NPM_BIN:-/usr/local/bin/npm}"
+# npm 位置因发行版而异（Ubuntu 官方包在 /usr/bin/npm，node 源在 /usr/local/bin/npm），
+# 默认自动探测，仍可用环境变量覆盖。
+NPM_BIN="${NPM_BIN:-$(command -v npm || echo /usr/bin/npm)}"
 SERVICE="${WITCHBLOG_WEB_SERVICE:-witchblog-web.service}"
 
 log() { printf '\033[1;36m[build-web]\033[0m %s\n' "$*"; }
