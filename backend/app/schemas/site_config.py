@@ -13,6 +13,9 @@ class SiteConfigBase(BaseModel):
     site_icon: Optional[str] = Field(None, description="站点图标URL", max_length=500)
     profile_image: Optional[str] = Field(None, description="个人头像URL", max_length=500)
     is_active: Optional[bool] = Field(True, description="是否启用")
+    theme_assets: Optional[str] = Field(
+        None, description="主题素材配置(JSON)：banner 轮播图 / 背景图 / 主题色"
+    )
 
 
 class SiteConfigCreate(SiteConfigBase):
@@ -48,6 +51,7 @@ class SiteConfigPublic(BaseModel):
     site_announcement: Optional[str] = None
     site_icon: Optional[str] = None
     profile_image: Optional[str] = None
+    theme_assets: Optional[str] = None
     rss_url: str = Field(..., description="RSS订阅链接")
 
     class Config:

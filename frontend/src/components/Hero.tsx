@@ -5,7 +5,7 @@ import { useLocale } from 'next-intl'
 import NextImage from 'next/image'
 import WaveAnimation from './WaveAnimation'
 import TypewriterText from './TypewriterText'
-import { bannerConfig } from '@/config/assets'
+import { bannerConfig, type BannerConfig } from '@/config/assets'
 import { useTheme } from './ThemeProvider'
 
 interface CarouselItem {
@@ -16,7 +16,83 @@ interface CarouselItem {
   gradient: string
 }
 
-function Hero() {
+/** theme_assets 中 banner 部分的结构（后端 upload_theme_asset 写入） */
+interface ThemeBannerAssets {
+  banner?: {
+    desktop?: { light?: string[]; dark?: string[] }
+    mobile?: { light?: string[]; dark?: string[] }
+  }
+}
+
+/**
+ * 历史数据里可能残留 http://<裸 IP>/... 的绝对地址（旧版 build_proxy_url 产物），
+ * 浏览器按当前页面协议请求会被 Caddy 308 成空响应。这里统一收敛成同源相对路径；
+ * 域名正常的 https 绝对地址原样返回，不影响 CDN / OSS 直链。
+ */
+function toSameOriginImage(src: string): string {
+  if (!src) return src
+  if (src.startsWith('/')) return src
+  try {
+    const sameHost = typeof window !== 'undefined' && window.location.hostname
+    const u = new URL(src, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
+    const isBareIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(u.hostname)
+    const hostDiffers = sameHost ? u.hostname !== sameHost : false
+    // 裸 IP / 端口变了 / 协议是 http 而当前页是 https → 一律降级为相对路径
+    if (isBareIp || hostDiffers || u.port) {
+      return u.pathname + u.search
+    }
+    return src
+  } catch {
+    return src
+  }
+}
+
+/**
+ * 将后台 theme_assets 覆盖到静态 bannerConfig 上。
+ * 规则：后台上传了某个槽位（非空数组）就用它，否则沿用静态图；
+ * 后台数量少于静态时，循环补齐以匹配 items 条数，避免轮播错位。
+ */
+function resolveBannerConfig(raw: string | null | undefined): BannerConfig {
+  if (!raw) return bannerConfig
+  let assets: ThemeBannerAssets
+  try {
+    assets = JSON.parse(raw)
+  } catch {
+    return bannerConfig
+  }
+  const banner = assets?.banner
+  if (!banner) return bannerConfig
+
+  // 直接用后台启用的图：用几张就转几张，不做循环补齐（补齐会让同一张图重复出现）。
+  // 只有后台该槽位没有任何启用图时，才回退到静态默认图。
+  const fill = (uploaded: string[] | undefined, fallback: string[]): string[] => {
+    if (!Array.isArray(uploaded) || uploaded.length === 0) return fallback
+    return uploaded
+  }
+
+  return {
+    ...bannerConfig,
+    desktop: {
+      light: fill(banner.desktop?.light, bannerConfig.desktop.light),
+      dark: fill(banner.desktop?.dark, bannerConfig.desktop.dark),
+    },
+    mobile: {
+      light: fill(banner.mobile?.light, bannerConfig.mobile.light),
+      dark: fill(banner.mobile?.dark, bannerConfig.mobile.dark),
+    },
+  }
+}
+
+interface HeroProps {
+  /**
+   * 服务端读取的站点配置 theme_assets（JSON 字符串）。
+   * 由首页 page.tsx / ArchiveHeroBanner 在 SSR 阶段传入，首屏即渲染后台上传的 Banner，
+   * 不必等客户端请求回来再替换（否则首屏永远是静态图）。
+   */
+  themeAssets?: string | null
+}
+
+function Hero({ themeAssets }: HeroProps) {
   const heroRef = useRef<HTMLDivElement>(null)
   const parallaxLayerRef = useRef<HTMLDivElement>(null) // 追焦视差层（滚动时让画面中心跟随视口中心）
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -47,6 +123,33 @@ function Hero() {
   const [isMounted, setIsMounted] = useState(false)
   const locale = useLocale()
   const { theme } = useTheme()
+  // 站点配置中的主题素材（后台可上传替换 Banner 图）；为空时沿用静态 bannerConfig，SSR 首屏保持不变
+  // 初始值：有服务端透传的素材就直接用，SSR 与客户端水合结果一致（同一个 prop），不会水合不匹配
+  const [bannerCfg, setBannerCfg] = useState<BannerConfig>(() =>
+    resolveBannerConfig(themeAssets ?? null),
+  )
+
+  // 客户端再拉一次站点公开配置，兜底「服务端透传失败」或「后台刚改完还没来得及重建」的情况。
+  // 走同源相对路径 /api/site-config/public（不经 getApiBaseUrl，后者在客户端会被
+  // NEXT_PUBLIC_API_URL 指到 127.0.0.1:8000，那是访问者自己的机器，必然失败），
+  // 并显式 cache: 'no-store'，避免被 ISR/HTTP 缓存挡住这次刷新。
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/site-config/public', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (cancelled || !cfg) return
+        const resolved = resolveBannerConfig(cfg.theme_assets)
+        // 仍是同一份静态配置时不必触发重渲染
+        if (resolved !== bannerConfig) setBannerCfg(resolved)
+      })
+      .catch(() => {
+        /* 站点配置拉取失败时静默回退到当前图（服务端已透传过一次） */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // 独立于可见 DOM 的预加载器。只有浏览器确认图片已下载并解码后，轮播才会切过去。
   const preloadImage = useCallback((src: string, priority: 'high' | 'low' = 'low') => {
@@ -145,21 +248,25 @@ function Hero() {
 
   // 根据设备类型和主题选择图片并构建轮播项（使用 useMemo 优化性能）
   const carouselItems: CarouselItem[] = useMemo(() => {
-    const deviceImages = renderMobile ? bannerConfig.mobile : bannerConfig.desktop
+    const deviceImages = renderMobile ? bannerCfg.mobile : bannerCfg.desktop
     const images = renderTheme === 'dark' ? deviceImages.dark : deviceImages.light
-    return bannerConfig.items.map((item, index) => {
+    // 轮播条数以「当前槽位的启用图片数」为准：素材库启用了几张就转几张。
+    // 文案按 items 顺序循环复用，图片不重复取模，避免启用图多于文案条数时后面的图轮不到。
+    const count = images.length > 0 ? images.length : bannerCfg.items.length
+    return Array.from({ length: count }, (_, index) => {
+      const item = bannerCfg.items[index % bannerCfg.items.length]
       // 支持所有语言：zh, en, ja, ko，回退到 en
       const title = item.title[locale as 'zh' | 'en' | 'ja' | 'ko'] || item.title.en
       const subtitle = item.subtitle[locale as 'zh' | 'en' | 'ja' | 'ko'] || item.subtitle.en
       return {
-        id: item.id,
+        id: item.id * 100 + index,
         title,
         subtitle,
-        image: images[index % images.length],
+        image: images[index],
         gradient: item.gradient,
       }
     })
-  }, [renderMobile, locale, renderTheme])
+  }, [renderMobile, locale, renderTheme, bannerCfg])   // bannerCfg：后台素材到达后需要重建轮播项
 
   // 当前幻灯片对应的文案（每张图各自的标题/副标题，随轮播切换）
   const currentItem = carouselItems[currentIndex] ?? carouselItems[0]
@@ -336,7 +443,7 @@ function Hero() {
   //  旧图淡出全程持续放大不封顶、画面永不静止），动画时长略大于切换间隔，切换永不打断动画；
   // 自动轮播
   useEffect(() => {
-    if (!bannerConfig.enabled) return
+    if (!bannerCfg.enabled) return
 
     const SWITCH_INTERVAL = 4500 // 距上次切换（含手动/触摸）至少间隔（毫秒）
 
@@ -458,7 +565,7 @@ function Hero() {
   useEffect(() => {
     if (!isMounted) return
 
-    const count = bannerConfig.items.length
+    const count = bannerCfg.items.length
     const deviceRef = isMobile ? mobileIndexRef : desktopIndexRef
     const index = deviceRef.current % count
 
@@ -469,7 +576,7 @@ function Hero() {
       return
     }
 
-    const deviceImages = isMobile ? bannerConfig.mobile : bannerConfig.desktop
+    const deviceImages = isMobile ? bannerCfg.mobile : bannerCfg.desktop
     const images = theme === 'dark' ? deviceImages.dark : deviceImages.light
     const image = images[index % images.length]
     let cancelled = false
@@ -640,7 +747,7 @@ function Hero() {
                   if (image) slideImageRefs.current.set(index, image)
                   else slideImageRefs.current.delete(index)
                 }}
-                src={item.image}
+                src={toSameOriginImage(item.image)}
                 alt={item.title}
                 fill
                 className="object-cover"

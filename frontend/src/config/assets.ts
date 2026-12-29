@@ -4,7 +4,21 @@
  */
 
 // Banner 配置
-export const bannerConfig = {
+/** Banner 配置结构（静态默认值 + 后台 theme_assets 覆盖后的形状） */
+export interface BannerConfig {
+  enabled: boolean
+  interval: number
+  desktop: { light: string[]; dark: string[] }
+  mobile: { light: string[]; dark: string[] }
+  items: Array<{
+    id: number
+    title: Record<string, string>
+    subtitle: Record<string, string>
+    gradient: string
+  }>
+}
+
+export const bannerConfig: BannerConfig = {
   // 是否启用轮播
   enabled: true,
   // 轮播间隔时间（毫秒）

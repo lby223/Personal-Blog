@@ -1,4 +1,4 @@
-import dynamic from 'next/dynamic'
+import dynamicImport from 'next/dynamic'
 import AppSidebarLeft from '@/components/AppSidebarLeft'
 import AppSidebarRight from '@/components/AppSidebarRight'
 import PageLayout from '@/components/PageLayout'
@@ -7,6 +7,7 @@ import { Suspense } from 'react'
 import {
   getAllPublicMdFiles,
   convertMdFileToPost,
+  getPublicSiteConfig,
 } from '@/lib/api'
 import MobilePageHeader from '@/components/mobile/MobilePageHeader'
 import { getTranslations } from 'next-intl/server'
@@ -19,17 +20,17 @@ import Pagination from '@/components/Pagination'
 const HOME_POSTS_PER_PAGE = 10
 
 // 懒加载关键组件，减轻首屏负担
-const Navbar = dynamic(() => import('@/components/Navbar'), {
+const Navbar = dynamicImport(() => import('@/components/Navbar'), {
   ssr: true,
   loading: () => <div className="fixed top-0 left-0 right-0 z-50 h-16 bg-transparent" />,
 })
 
-const ArchiveHeroBanner = dynamic(() => import('@/components/ArchiveHeroBanner'), {
+const ArchiveHeroBanner = dynamicImport(() => import('@/components/ArchiveHeroBanner'), {
   ssr: true,
   loading: () => <div className="h-[min(420px,55vh)] w-full bg-gradient-to-br from-pink-100 to-purple-100 animate-pulse sm:h-[480px] md:h-[clamp(760px,82vh,900px)] dark:from-gray-900 dark:to-gray-800" />,
 })
 
-const PostList = dynamic(() => import('@/components/PostList'), {
+const PostList = dynamicImport(() => import('@/components/PostList'), {
   loading: () => (
     <div className="space-y-4">
       {[1, 2, 3].map((i) => (
@@ -40,8 +41,11 @@ const PostList = dynamic(() => import('@/components/PostList'), {
   ssr: true,
 })
 
-// 静态生成配置：每 120 秒重新生成（优化首屏加载）
-export const revalidate = 120
+// 首页必须「请求时渲染」：Banner 图来自后台站点配置，改完要立刻看到，
+// 不能被构建期预渲染的 /zh.html、/en.html 挡住（每次构建都会冻一份旧图）。
+// 原来这里是 revalidate = 120，实测 ISR 重建时还会沿用到期的预渲染产物，
+// 后台上传新图后刷新仍是旧图，故改为动态渲染。
+export const dynamic = 'force-dynamic'
 
 export default async function HomePage({
   params,
@@ -55,6 +59,17 @@ export default async function HomePage({
   const parsedPage = Number.parseInt(pageParam || '1', 10)
   const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1
 
+  // 首屏就要用上后台上传的 Banner 图：在服务端把 theme_assets 读出来，
+  // 经由 ArchiveHeroBanner 透传给 Hero，SSR 的 <img src> 直接是后台那张图。
+  // 读失败不影响页面（返回 null，Hero 内部会回退到静态 bannerConfig）。
+  let themeAssets: string | null = null
+  try {
+    const siteConfig = await getPublicSiteConfig()
+    themeAssets = siteConfig?.theme_assets ?? null
+  } catch (error) {
+    logger.warn('读取站点配置 theme_assets 失败，Banner 使用静态默认图:', error)
+  }
+
   return (
     <div 
       className="min-h-screen bg-gradient-to-b max-md:bg-[var(--theme-bg-middle)]"
@@ -64,7 +79,7 @@ export default async function HomePage({
     >
       <Navbar />
       <div className="max-md:hidden">
-        <ArchiveHeroBanner />
+        <ArchiveHeroBanner themeAssets={themeAssets} />
       </div>
       
       <PageLayout
@@ -105,7 +120,7 @@ export default async function HomePage({
  * 只负责拉文章接口并渲染列表，由 Suspense 控制加载骨架
  */
 function bannerLocaleText(
-  map: { zh: string; en: string; ja: string; ko: string },
+  map: { zh: string; en: string; ja: string; ko: string } | Record<string, string>,
   locale: string
 ): string {
   const key = locale as keyof typeof map

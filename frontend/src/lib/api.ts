@@ -111,6 +111,8 @@ export interface PublicSiteConfig {
   site_icon: string | null  // 站点图标（favicon）URL
   profile_image: string | null
   rss_url: string | null
+  /** 主题素材配置（JSON 字符串，后端 site_configs.theme_assets） */
+  theme_assets?: string | null
 }
 
 const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
@@ -120,6 +122,7 @@ const DEFAULT_PUBLIC_SITE_CONFIG: PublicSiteConfig = {
   site_icon: null,
   profile_image: null,
   rss_url: null,
+  theme_assets: null,
 }
 
 /**
@@ -575,9 +578,13 @@ export async function getPublicSiteConfig(): Promise<PublicSiteConfig> {
       headers: {
         'Content-Type': 'application/json',
       },
-      // 使用缓存策略：站点配置缓存 300 秒（5分钟），优化首屏加载
-      // 注意：如果直接修改数据库，需要调用 /api/site-config/revalidate 来清除缓存
-      next: { revalidate: 300, tags: ['site-config'] },
+      // 站点配置属于「后台一改就该立刻生效」的数据，不再缓存。
+      // 原来这里是 revalidate: 300，依赖后台调 /api/site-config/revalidate 主动清缓存；
+      // 但 Next 进程环境里没有 REVALIDATE_SECRET（只在 .env.local 里写过），
+      // 每次清理都 401，于是改完 Banner 要干等 5 分钟才变，且是不可预期地不生效。
+      // 该接口数据量极小（几百字节），直连带 tag 的 no-store 更可靠。
+      cache: 'no-store' as RequestCache,
+      next: { tags: ['site-config'] },
       signal: controller.signal,
     })
 

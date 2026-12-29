@@ -33,13 +33,17 @@ def build_proxy_url(object_name: str) -> str:
     """
     根据对象名构建代理 URL，隐藏 OSS 真实地址。
 
-    返回形如: {BACKEND_BASE_URL}/api/v1/proxy/oss/{object_name}
+    返回形如: /api/v1/proxy/oss/{object_name}（相对路径，由浏览器同源请求）
 
-    若 BACKEND_BASE_URL 未配置，则回退为相对路径（仅同源部署时可用）。
+    历史实现会用 BACKEND_BASE_URL 拼绝对地址，在「http 页面 + 裸 IP」场景下
+    会被 Caddy 308 重定向成空响应，导致全部后台图片裂图，故已改为相对路径。
     """
-    base = (settings.BACKEND_BASE_URL or "").rstrip("/")
+    # 一律输出相对路径：同源部署下由浏览器按当前域名请求，
+    # 跨协议（http 页面 / https 页面）与换域名都不会裂图。
+    # 不要退回到 BACKEND_BASE_URL 绝对地址——站点只在 https+域名 下提供服务，
+    # 裸 IP 的 http 请求会被 Caddy 重定向，<img> 拿到的是 308 空响应。
     object_name = object_name.lstrip("/")
-    return f"{base}{OSS_PROXY_PATH}/{object_name}"
+    return f"{OSS_PROXY_PATH}/{object_name}"
 
 
 def to_proxy_url(value: Optional[str]) -> Optional[str]:
