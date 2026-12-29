@@ -1,6 +1,6 @@
 import { requestError } from '../utils/requestError';
-import { useEffect, useState, useRef } from 'react';
-import { Pencil, Save, X, Upload, ExternalLink, Calendar, Check, Loader2, Settings, Plus } from 'lucide-react';
+import { useCallback, useEffect, useState, useRef } from 'react';
+import { Pencil, Save, X, Upload, ExternalLink, Calendar, Check, Loader2, Settings, Plus, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Service } from '../services';
 import type { SiteConfig } from '../services/models/SiteConfig';
 import type { SiteConfigUpdate } from '../services/models/SiteConfigUpdate';
@@ -22,6 +22,16 @@ const EMPTY_FORM: SiteConfigForm = {
   site_announcement: '',
   is_active: true,
 };
+
+/** 素材库里的一张图：source=default 为系统内置图（可停用、不可删除） */
+interface AssetItem {
+  url: string;
+  enabled: boolean;
+  source: 'default' | 'upload';
+}
+
+/** 素材库：{category: {variant: AssetItem[]}} */
+type AssetLibrary = Record<'desktop' | 'mobile' | 'background', Record<'light' | 'dark', AssetItem[]>>;
 
 export default function SiteConfig() {
   const [config, setConfig] = useState<SiteConfig | null>(null);
@@ -45,6 +55,15 @@ export default function SiteConfig() {
   });
   const iconUploadRef = useRef<HTMLInputElement>(null);
   const profileUploadRef = useRef<HTMLInputElement>(null);
+  // 主题素材（Banner 图 / 背景图）上传状态：key = `${category}-${variant}`
+  const [uploadingAsset, setUploadingAsset] = useState<string | null>(null);
+  // 素材库：{category: {variant: AssetItem[]}}，含系统默认图与启用状态
+  const [assetLibrary, setAssetLibrary] = useState<AssetLibrary | null>(null);
+  const assetUploadRef = useRef<HTMLInputElement>(null);
+  const assetTargetRef = useRef<{ category: 'desktop' | 'mobile' | 'background'; variant: 'light' | 'dark' }>({
+    category: 'desktop',
+    variant: 'light',
+  });
 
   const toast = useToast();
 
@@ -68,6 +87,7 @@ export default function SiteConfig() {
         profile_image: response.profile_image || '',
         is_active: response.is_active ?? true,
       });
+      loadAssetLibrary(response.id);
     } catch (error) {
       console.error('加载配置失败:', error);
       if (requestError(error).status === 404) {
@@ -271,6 +291,154 @@ export default function SiteConfig() {
       setUploadingIcon(false);
     }
   };
+
+  /** 打开文件选择器，指定要上传的素材槽位 */
+  const pickAsset = (category: 'desktop' | 'mobile' | 'background', variant: 'light' | 'dark') => {
+    assetTargetRef.current = { category, variant };
+    assetUploadRef.current?.click();
+  };
+
+  /** 读取素材库（含系统默认图与每张图的启用状态） */
+  const loadAssetLibrary = useCallback(async (configId: number) => {
+    try {
+      const res = await Service.getAssetLibraryApiV1SiteConfigConfigIdAssetLibraryGet(configId);
+      const library = (res as { library?: AssetLibrary }).library;
+      if (library) setAssetLibrary(library);
+    } catch {
+      // 素材库读取失败不阻断页面，下方仍可上传
+    }
+  }, []);
+
+  /** 启用 / 停用一张素材。系统默认图同样可停用，停用不删除。 */
+  const handleAssetToggle = useCallback(
+    async (
+      category: 'desktop' | 'mobile' | 'background',
+      variant: 'light' | 'dark',
+      url: string,
+      enabled: boolean,
+    ) => {
+      if (!config) return;
+      const key = `toggle-${category}-${variant}-${url}`;
+      setUploadingAsset(key);
+      try {
+        const res = await Service.toggleAssetApiV1SiteConfigConfigIdAssetLibraryTogglePut(config.id, {
+          category,
+          variant,
+          url,
+          enabled,
+        });
+        const library = (res as { library?: AssetLibrary }).library;
+        if (library) setAssetLibrary(library);
+        toast.success(enabled ? '已启用' : '已停用');
+        revalidateSiteConfig().catch(() => {});
+      } catch (err) {
+        toast.error(requestError(err) || '操作失败');
+      } finally {
+        setUploadingAsset(null);
+      }
+    },
+    [config, toast],
+  );
+
+  /** 上传主题素材到后端，成功后刷新配置 */
+  const handleAssetUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !config) return;
+
+    const { category, variant } = assetTargetRef.current;
+    const targetKey = `${category}-${variant}`;
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('请选择图片文件');
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingAsset(targetKey);
+    try {
+      const response = await Service.uploadThemeAssetApiV1SiteConfigConfigIdUploadThemeAssetPost(
+        config.id,
+        category,
+        { file },
+        variant,
+      );
+      e.target.value = '';
+
+      void response;
+      await loadAssetLibrary(config.id);
+      toast.success('素材上传成功');
+      revalidateSiteConfig().catch(() => {});
+    } catch (err) {
+      e.target.value = '';
+      toast.error(requestError(err) || '素材上传失败');
+    } finally {
+      setUploadingAsset(null);
+    }
+  };
+
+  /** 删除某槽位的一张图（url 精确匹配）；刷新配置与前台缓存 */
+  const handleAssetDelete = useCallback(
+    async (category: 'desktop' | 'mobile' | 'background', variant: 'light' | 'dark', url: string) => {
+      if (!config) return;
+      const key = `${category}-${variant}`;
+      if (!window.confirm('确定删除这张 Banner 图吗？删除后前台会立即恢复成默认图。')) return;
+      setUploadingAsset(`del-${key}`);
+      try {
+        const response = await Service.deleteThemeAssetApiV1SiteConfigConfigIdThemeAssetDelete(
+          config.id,
+          category,
+          variant,
+          url,
+        );
+        void response;
+        await loadAssetLibrary(config.id);
+        toast.success('已删除');
+        revalidateSiteConfig().catch(() => {});
+      } catch (err) {
+        toast.error(requestError(err) || '删除失败');
+      } finally {
+        setUploadingAsset(null);
+      }
+    },
+    [config, toast],
+  );
+
+  /** 左右移动调整轮播顺序（第一张就是前台首屏显示的那张） */
+  const handleAssetMove = useCallback(
+    async (
+      category: 'desktop' | 'mobile' | 'background',
+      variant: 'light' | 'dark',
+      from: number,
+      to: number,
+    ) => {
+      if (!config) return;
+      // 排序只在上传图之间进行：系统默认图固定排在最前，不参与交换
+      const current: AssetItem[] = assetLibrary?.[category]?.[variant] ?? [];
+      const defaults = current.filter(i => i.source !== 'upload');
+      const uploads = current.filter(i => i.source === 'upload');
+      if (to < 0 || to >= uploads.length) return;
+      const nextUploads = [...uploads];
+      const [moved] = nextUploads.splice(from, 1);
+      nextUploads.splice(to, 0, moved);
+      const next = [...defaults, ...nextUploads].map(i => i.url);
+
+      setUploadingAsset(`order-${category}-${variant}`);
+      try {
+        const response = await Service.reorderThemeAssetApiV1SiteConfigConfigIdThemeAssetOrderPut(
+          config.id,
+          { category, variant, urls: next },
+        );
+        void response;
+        await loadAssetLibrary(config.id);
+        revalidateSiteConfig().catch(() => {});
+      } catch (err) {
+        toast.error(requestError(err) || '调整顺序失败');
+      } finally {
+        setUploadingAsset(null);
+      }
+    },
+    [config, assetLibrary, toast],
+  );
 
   const handleProfileUpload = async () => {
     if (!profileUploadRef.current?.files?.[0]) {
@@ -584,6 +752,117 @@ export default function SiteConfig() {
                   </>
                 )}
               </div>
+            </div>
+          </div>
+
+          <div className="wc-field">
+            <label className="wc-label">主题素材（首页 Banner / 背景）</label>
+            <p className="wc-hint" style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--wc-text-secondary, #888)' }}>
+              上传后会覆盖前台首页对应的 Banner 图；不上传时前台沿用内置默认图。建议宽高比：桌面 16:9，移动端 9:16。
+            </p>
+            <input
+              ref={assetUploadRef}
+              type="file"
+              accept="image/*"
+              style={{ display: 'none' }}
+              onChange={handleAssetUpload}
+            />
+            <div className="sc-asset-grid">
+              {([
+                { category: 'desktop', variant: 'light', label: '桌面 · 亮色' },
+                { category: 'desktop', variant: 'dark', label: '桌面 · 暗色' },
+                { category: 'mobile', variant: 'light', label: '移动 · 亮色' },
+                { category: 'mobile', variant: 'dark', label: '移动 · 暗色' },
+              ] as const).map(({ category, variant, label }) => {
+                const key = `${category}-${variant}`;
+                const busy = uploadingAsset === key;
+                const items = assetLibrary?.[category]?.[variant] ?? [];
+                const enabledItems = items.filter(i => i.enabled);
+                const uploadItems = items.filter(i => i.source === 'upload');
+                return (
+                  <div key={key} className="sc-asset-card">
+                    <div className="sc-asset-head">
+                      <span className="sc-asset-title">{label}</span>
+                      <span className="sc-asset-status">
+                        {items.length > 0 ? `已启用 ${enabledItems.length} / 共 ${items.length}` : '加载中...'}
+                      </span>
+                    </div>
+
+                    {items.length > 0 && (
+                      <div className="sc-asset-thumbs">
+                        {items.map((item, index) => {
+                          const isUpload = item.source === 'upload';
+                          const uploadIndex = uploadItems.findIndex(i => i.url === item.url);
+                          const toggling = uploadingAsset === `toggle-${category}-${variant}-${item.url}`;
+                          return (
+                            <div
+                              key={`${item.url}-${index}`}
+                              className={`sc-asset-thumb${item.enabled ? '' : ' sc-asset-thumb--off'}`}
+                            >
+                              <img src={item.url} alt={`${label} ${index + 1}`} loading="lazy" />
+                              <button
+                                type="button"
+                                className="sc-asset-switch"
+                                title={item.enabled ? '点击停用（不删除）' : '点击启用'}
+                                aria-label={item.enabled ? '停用这张' : '启用这张'}
+                                disabled={toggling}
+                                onClick={() => handleAssetToggle(category, variant, item.url, !item.enabled)}
+                              >
+                                {toggling ? <Loader2 size={13} className="sc-spin" /> : item.enabled ? <Check size={13} /> : <X size={13} />}
+                              </button>
+                              {item.source === 'default' && <span className="sc-asset-badge">默认</span>}
+                              {isUpload && item.enabled && enabledItems[0]?.url === item.url && (
+                                <span className="sc-asset-badge sc-asset-badge--first">首屏</span>
+                              )}
+                              {isUpload && (
+                                <div className="sc-asset-thumb-actions">
+                                  <button
+                                    type="button"
+                                    title="前移"
+                                    aria-label="前移"
+                                    disabled={uploadIndex <= 0 || busy}
+                                    onClick={() => handleAssetMove(category, variant, uploadIndex, uploadIndex - 1)}
+                                  >
+                                    <ChevronLeft size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="后移"
+                                    aria-label="后移"
+                                    disabled={uploadIndex >= uploadItems.length - 1 || busy}
+                                    onClick={() => handleAssetMove(category, variant, uploadIndex, uploadIndex + 1)}
+                                  >
+                                    <ChevronRight size={14} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    title="删除这张"
+                                    aria-label="删除这张"
+                                    className="sc-asset-del"
+                                    disabled={uploadingAsset === `del-${key}`}
+                                    onClick={() => handleAssetDelete(category, variant, item.url)}
+                                  >
+                                    <Trash2 size={14} />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      className="wc-btn wc-btn-secondary sc-asset-upload"
+                      disabled={busy}
+                      onClick={() => pickAsset(category, variant)}
+                    >
+                      {busy ? '上传中...' : <><Plus size={16} /> 上传到本库</>}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -13,8 +13,8 @@ echarts.use([MapChart, VisualMapComponent, TooltipComponent, CanvasRenderer]);
 export type MapViewMode = 'china' | 'world';
 
 // 地图 GeoJSON（中国：阿里 DataV 省界含港澳台；世界：Natural Earth 110m 国家边界）
-const CHINA_GEO_URL = '/geo/china-provinces.json';
-const WORLD_GEO_URL = '/geo/world-countries.json';
+const CHINA_GEO_URL = 'geo/china-provinces.json';
+const WORLD_GEO_URL = 'geo/world-countries.json';
 const CHINA_MAP_NAME = 'witchcat-china';
 const WORLD_MAP_NAME = 'witchcat-world';
 // Natural Earth 110m 无国界字段 name（大写 NAME），世界地图数据项名取该字段

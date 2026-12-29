@@ -6,6 +6,8 @@ import type { MDFileCreate, MDFileUpdate, MDFileWithContent } from '../services'
 import { aiApi } from '../services/aiApi';
 import { parseFrontmatter, serializeFrontmatter, type FrontmatterMeta } from '../utils/frontmatter';
 import { requestError } from '../utils/requestError';
+import MarkdownPreview from '../components/MarkdownPreview';
+import { applyInsert, type InsertKind } from '../utils/markdownInsert';
 import './MDFileEdit.css';
 
 /** 正文标题大纲项：line 为正文行号（0 起），level 为 # 层级（1~4） */
@@ -30,6 +32,48 @@ function parseHeadings(content: string): HeadingItem[] {
   });
   return items;
 }
+
+/** 工具栏按钮分组。kind 交给 applyInsert 决定插入文本与选区。 */
+const MD_TOOLBAR: Array<{
+  title: string;
+  items: Array<{ kind: InsertKind; label: string; hint: string }>;
+}> = [
+  {
+    title: '基础',
+    items: [
+      { kind: 'bold', label: 'B', hint: '加粗 Ctrl+B' },
+      { kind: 'italic', label: 'I', hint: '斜体 Ctrl+I' },
+      { kind: 'strike', label: 'S', hint: '删除线' },
+      { kind: 'code', label: '`', hint: '行内代码' },
+    ],
+  },
+  {
+    title: '标题',
+    items: [
+      { kind: 'h1', label: 'H1', hint: '一级标题' },
+      { kind: 'h2', label: 'H2', hint: '二级标题' },
+      { kind: 'h3', label: 'H3', hint: '三级标题' },
+    ],
+  },
+  {
+    title: '块级',
+    items: [
+      { kind: 'ul', label: '· 列表', hint: '无序列表' },
+      { kind: 'ol', label: '1. 列表', hint: '有序列表' },
+      { kind: 'quote', label: '”', hint: '引用' },
+      { kind: 'codeblock', label: '{ }', hint: '代码块' },
+      { kind: 'hr', label: '—', hint: '分隔线' },
+    ],
+  },
+  {
+    title: '插入',
+    items: [
+      { kind: 'link', label: '链接', hint: '插入链接 Ctrl+K' },
+      { kind: 'image', label: '图片', hint: '插入图片' },
+      { kind: 'table', label: '表格', hint: '插入表格' },
+    ],
+  },
+];
 
 export default function MDFileEdit() {
   const { id } = useParams<{ id: string }>();
@@ -87,6 +131,35 @@ function ArticleEditor({ id }: { id?: string }) {
     // 点击后短暂锁定高亮，避免程序滚动触发的跟随逻辑立即改高亮到上一节
     outlineClickAtRef.current = Date.now();
     setActiveHeadingLine(heading.line);
+  };
+
+  /** 工具栏/快捷键插入：写回受控值后恢复选区，保持撤销栈自然。 */
+  const insertMarkdown = (kind: InsertKind) => {
+    const el = contentTextareaRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const applied = applyInsert(kind, formData.content, start, end);
+    if (applied.value === formData.content) return;
+    setFormData((prev) => ({ ...prev, content: applied.value }));
+    // 受控组件在渲染后才会应用新选区，放到下一帧
+    requestAnimationFrame(() => {
+      const node = contentTextareaRef.current;
+      if (!node) return;
+      node.focus();
+      node.setSelectionRange(applied.selectionStart, applied.selectionEnd);
+    });
+  };
+
+  /** 编辑器快捷键：Ctrl/Cmd+B 粗体、+I 斜体、+K 链接、+S 保存不走这里。 */
+  const handleEditorKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const shortcut: Record<string, InsertKind> = { b: 'bold', i: 'italic', k: 'link' };
+    const kind = shortcut[key];
+    if (!kind) return;
+    event.preventDefault();
+    insertMarkdown(kind);
   };
 
   const handleEditorScroll = () => {
@@ -450,6 +523,24 @@ function ArticleEditor({ id }: { id?: string }) {
                     <div className={`md-split-workspace mode-${viewMode}`}>
                       {(viewMode === 'split' || viewMode === 'edit') && (
                         <div className="md-split-pane md-editor-pane">
+                          <div className="md-toolbar" role="toolbar" aria-label="Markdown 格式">
+                            {MD_TOOLBAR.map((group) => (
+                              <div className="md-toolbar-group" key={group.title}>
+                                {group.items.map((item) => (
+                                  <button
+                                    key={item.kind}
+                                    type="button"
+                                    className="md-toolbar-btn"
+                                    title={item.hint}
+                                    aria-label={item.hint}
+                                    onClick={() => insertMarkdown(item.kind)}
+                                  >
+                                    {item.label}
+                                  </button>
+                                ))}
+                              </div>
+                            ))}
+                          </div>
                           <textarea
                             id="content"
                             ref={contentTextareaRef}
@@ -457,6 +548,7 @@ function ArticleEditor({ id }: { id?: string }) {
                             value={formData.content}
                             onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                             onScroll={handleEditorScroll}
+                            onKeyDown={handleEditorKeyDown}
                             required
                             placeholder="在此输入 Markdown 正文内容..."
                           />
@@ -489,23 +581,7 @@ function ArticleEditor({ id }: { id?: string }) {
                             <span className="preview-words">{wordCount} 字</span>
                           </div>
                           <div className="preview-body">
-                            {formData.content.trim() ? (
-                              formData.content.split('\n\n').map((para, idx) => (
-                                para.startsWith('#') ? (
-                                  <h3 key={idx} className="preview-heading">{para.replace(/^#+\s*/, '')}</h3>
-                                ) : para.startsWith('```') ? (
-                                  <pre key={idx} className="preview-code-block">
-                                    <code>{para.replace(/```[a-z]*/g, '').trim()}</code>
-                                  </pre>
-                                ) : (
-                                  <p key={idx} className="preview-para">{para}</p>
-                                )
-                              ))
-                            ) : (
-                              <div className="wc-empty" style={{ padding: '3rem 0' }}>
-                                在左侧输入内容，此处将实时展示格式化渲染效果
-                              </div>
-                            )}
+                            <MarkdownPreview content={formData.content} />
                           </div>
                         </div>
                       )}

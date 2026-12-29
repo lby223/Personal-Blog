@@ -1322,6 +1322,158 @@ export class Service {
         });
     }
     /**
+     * Upload Theme Asset
+     * 上传主题素材（桌面/移动端 Banner 图、背景图），写入 site_config.theme_assets
+     * @param configId
+     * @param category 素材分类：desktop | mobile | background
+     * @param variant 主题：light | dark
+     * @param formData
+     * @returns Successful Response
+     * @throws ApiError
+     */
+    /**
+     * 读取素材库（含系统默认图与启用状态）
+     * Read Asset Library
+     * 返回 { library: { category: { variant: AssetItem[] } } }
+     * @param configId
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static getAssetLibraryApiV1SiteConfigConfigIdAssetLibraryGet(
+        configId: number,
+    ): CancelablePromise<Record<string, any>> {
+        return __request(OpenAPI, {
+            method: 'GET',
+            url: '/api/v1/site-config/{config_id}/asset-library',
+            path: {
+                'config_id': configId,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+
+    /**
+     * 启用 / 停用一张素材
+     * Toggle Asset
+     * 系统默认图同样可停用，停用不删除
+     * @param configId
+     * @param requestBody
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static toggleAssetApiV1SiteConfigConfigIdAssetLibraryTogglePut(
+        configId: number,
+        requestBody: {
+            category: string,
+            variant: string,
+            url: string,
+            enabled: boolean,
+        },
+    ): CancelablePromise<Record<string, any>> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/api/v1/site-config/{config_id}/asset-library/toggle',
+            path: {
+                'config_id': configId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+
+    public static uploadThemeAssetApiV1SiteConfigConfigIdUploadThemeAssetPost(
+        configId: number,
+        category: string,
+        formData: { file: Blob },
+        variant: string = 'light',
+    ): CancelablePromise<Record<string, any>> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/v1/site-config/{config_id}/upload-theme-asset',
+            path: {
+                'config_id': configId,
+            },
+            query: {
+                'category': category,
+                'variant': variant,
+            },
+            formData: formData,
+            mediaType: 'multipart/form-data',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Delete Theme Asset
+     * 删除主题素材（删除单张 / 清空槽位），需要超级管理员
+     * @param configId
+     * @param category 素材类别：desktop / mobile / background
+     * @param variant light / dark（background 仅用 light）
+     * @param url 要删除的图片地址（与 index 二选一，传 url 删所有指向它的项）
+     * @param index 要删除的下标（传了就按下标删，优先于 url）
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static deleteThemeAssetApiV1SiteConfigConfigIdThemeAssetDelete(
+        configId: number,
+        category: string,
+        variant: string = 'light',
+        url?: string,
+        index?: number,
+    ): CancelablePromise<Record<string, any>> {
+        return __request(OpenAPI, {
+            method: 'DELETE',
+            url: '/api/v1/site-config/{config_id}/theme-asset',
+            path: {
+                'config_id': configId,
+            },
+            query: {
+                'category': category,
+                'variant': variant,
+                'url': url,
+                'index': index,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Reorder Theme Asset
+     * 重排某个 Banner 槽位的素材顺序，需要超级管理员
+     * @param configId
+     * @param requestBody
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static reorderThemeAssetApiV1SiteConfigConfigIdThemeAssetOrderPut(
+        configId: number,
+        requestBody: {
+            category: string,
+            variant: string,
+            urls: Array<string>,
+        },
+    ): CancelablePromise<Record<string, any>> {
+        return __request(OpenAPI, {
+            method: 'PUT',
+            url: '/api/v1/site-config/{config_id}/theme-asset-order',
+            path: {
+                'config_id': configId,
+            },
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
      * Get Links
      * 获取链接列表
      * @param category 链接分类（内置: friend, video, other；支持自定义分类）

@@ -30,6 +30,12 @@ class SiteConfig(BaseModel):
         String(500), nullable=True, comment="个人头像URL"
     )
 
+    # 主题素材配置（JSON 字符串），保存 Banner 轮播图、背景图、主题色等
+    # 前台通过公开配置接口读取，后台在「站点设置 → 主题素材」中维护。
+    theme_assets: Mapped[Optional[str]] = mapped_column(
+        Text, nullable=True, comment="主题素材配置(JSON)"
+    )
+
     # 状态标志
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, comment="是否启用"

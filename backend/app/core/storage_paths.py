@@ -17,6 +17,8 @@ AVATAR_PREFIX = "avatar/"
 ABOUT_PREFIX = "about/"
 DIARY_IMAGES_PREFIX = "diary-images/"
 DIARY_IMAGES_V2_PREFIX = "diary-imagesV2/"
+# 首页 Banner / 背景等主题素材（后台「站点配置 → 主题素材」上传）
+THEME_ASSETS_PREFIX = "theme_assets/"
 
 # OSS 代理允许读取的前缀白名单（防止任意读取桶内对象）
 PROXY_ALLOWED_PREFIXES = (
@@ -27,6 +29,7 @@ PROXY_ALLOWED_PREFIXES = (
     SITE_IMAGES_PREFIX,
     ABOUT_PREFIX,
     ALBUMS_PREFIX,
+    THEME_ASSETS_PREFIX,
 )
 
 # 需要按数据库记录做访问控制的前缀（匿名仅可访问公开记录，
@@ -44,6 +47,7 @@ PUBLIC_READ_PREFIXES = (
     DIARY_IMAGES_V2_PREFIX,
     ANIME_POSTERS_PREFIX,
     AVATAR_PREFIX,
+    THEME_ASSETS_PREFIX,
 )
 
 # —— 代理 URL ——

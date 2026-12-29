@@ -102,3 +102,185 @@
   flex-direction: column;
   gap: 0.6rem;
 }
+
+/* 主题素材（Banner / 背景）上传 */
+.sc-asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.sc-asset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--wc-border, #e5e7eb);
+  border-radius: 10px;
+  background: var(--wc-bg-subtle, #fafafa);
+}
+
+.sc-asset-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sc-asset-status {
+  font-size: 12px;
+  color: var(--wc-text-secondary, #888);
+}
+
+/* ---------- 主题素材：缩略图网格（预览 / 排序 / 删除） ---------- */
+.sc-asset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sc-asset-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.sc-asset-thumb {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: rgba(127, 127, 127, 0.12);
+  border: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.sc-asset-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 首屏标记：提醒第一张就是前台首屏显示的那张 */
+.sc-asset-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 16px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  pointer-events: none;
+}
+
+/* 操作条默认淡出，悬停/触摸时出现，避免遮挡缩略图 */
+.sc-asset-thumb-actions {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.sc-asset-thumb:hover .sc-asset-thumb-actions,
+.sc-asset-thumb:focus-within .sc-asset-thumb-actions {
+  opacity: 1;
+}
+
+.sc-asset-thumb-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.62);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.sc-asset-thumb-actions button:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.85);
+}
+
+.sc-asset-thumb-actions button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.sc-asset-thumb-actions .sc-asset-del:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.9);
+}
+
+.sc-asset-upload {
+  width: 100%;
+}
+
+/* ---------- 素材库：启用开关 / 停用态 / 默认图标记 ---------- */
+.sc-asset-thumb--off {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+/* 启用开关固定在右上角，始终可见，避免误以为「点了就删」 */
+.sc-asset-switch {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(22, 163, 74, 0.92);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.sc-asset-thumb--off .sc-asset-switch {
+  background: rgba(82, 82, 82, 0.9);
+}
+
+.sc-asset-switch:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.sc-asset-switch:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+/* 默认图角标：放在左下，和右上开关、左上「首屏」互不重叠 */
+.sc-asset-badge {
+  top: auto;
+  bottom: 4px;
+  left: 4px;
+}
+
+.sc-asset-badge--first {
+  top: 4px;
+  left: 4px;
+  bottom: auto;
+}
+
+.sc-spin {
+  animation: sc-spin 0.9s linear infinite;
+}
+
+@keyframes sc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

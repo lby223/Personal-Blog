@@ -11,7 +11,16 @@ const MIN_ENTER_SCROLL_Y = 160
 const FALLBACK_REVEAL_HEIGHT = 320
 const NAVBAR_FADE_GAP = 32
 
-export default function ArchiveHeroBanner() {
+interface ArchiveHeroBannerProps {
+  /**
+   * 服务端读到的站点配置 theme_assets（JSON 字符串）。
+   * 首页 page.tsx 在 SSR 阶段注入，让 Banner 首屏就是后台设置的图；
+   * 其余页面不传时降级为「客户端同源接口补拉」（Hero 内部已处理）。
+   */
+  themeAssets?: string | null
+}
+
+export default function ArchiveHeroBanner({ themeAssets = null }: ArchiveHeroBannerProps = {}) {
   const bannerRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
   // 点击当前导航项/翻页时只改查询串或根本没有导航，挂载不会重来，
@@ -197,7 +206,7 @@ export default function ArchiveHeroBanner() {
 
   return (
     <div ref={bannerRef} className="archive-hero-banner relative z-10 w-full">
-      <Hero />
+      <Hero themeAssets={themeAssets} />
     </div>
   )
 }
