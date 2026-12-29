@@ -68,3 +68,7 @@ frontend-dist.new/
 frontend-dist.new-*/
 frontend-dist.old*/
 frontend-dist.failed*/
+
+# ==================== 已废弃的旧后端副本 ====================
+# 后端实际运行目录是 backend/，根目录 app/ 是重构前的遗留副本，不再维护
+/app/
