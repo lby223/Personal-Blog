@@ -808,7 +808,7 @@ export default function SiteConfig() {
                                 disabled={toggling}
                                 onClick={() => handleAssetToggle(category, variant, item.url, !item.enabled)}
                               >
-                                {toggling ? <Loader2 size={13} className="sc-spin" /> : item.enabled ? <Check size={13} /> : <X size={13} />}
+                                {toggling ? <Loader2 size={13} className="sc-spin" /> : item.enabled ? <Check size={13} /> : null}
                               </button>
                               {item.source === 'default' && <span className="sc-asset-badge">默认</span>}
                               {isUpload && item.enabled && enabledItems[0]?.url === item.url && (
