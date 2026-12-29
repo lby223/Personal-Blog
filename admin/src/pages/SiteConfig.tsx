@@ -332,7 +332,7 @@ export default function SiteConfig() {
         toast.success(enabled ? '已启用' : '已停用');
         revalidateSiteConfig().catch(() => {});
       } catch (err) {
-        toast.error(requestError(err) || '操作失败');
+        toast.error(requestError(err).message || '操作失败');
       } finally {
         setUploadingAsset(null);
       }
@@ -370,7 +370,7 @@ export default function SiteConfig() {
       revalidateSiteConfig().catch(() => {});
     } catch (err) {
       e.target.value = '';
-      toast.error(requestError(err) || '素材上传失败');
+      toast.error(requestError(err).message || '素材上传失败');
     } finally {
       setUploadingAsset(null);
     }
@@ -395,7 +395,7 @@ export default function SiteConfig() {
         toast.success('已删除');
         revalidateSiteConfig().catch(() => {});
       } catch (err) {
-        toast.error(requestError(err) || '删除失败');
+        toast.error(requestError(err).message || '删除失败');
       } finally {
         setUploadingAsset(null);
       }
@@ -432,7 +432,7 @@ export default function SiteConfig() {
         await loadAssetLibrary(config.id);
         revalidateSiteConfig().catch(() => {});
       } catch (err) {
-        toast.error(requestError(err) || '调整顺序失败');
+        toast.error(requestError(err).message || '调整顺序失败');
       } finally {
         setUploadingAsset(null);
       }

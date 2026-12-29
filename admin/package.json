@@ -1,12 +1,13 @@
 {
-  "name": "witchcat-web-bd",
+  "name": "witchcat-web-admin",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "typecheck": "tsc -b --noEmit",
+    "lint": "eslint src",
     "test": "node --test tests/editor-and-lists.test.cjs",
     "preview": "vite preview",
     "getapi": "openapi --input ${API_URL:-http://localhost:8000}/api/v1/openapi.json --output src/services --client axios"
