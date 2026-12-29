@@ -249,12 +249,25 @@
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
+/* 停用状态：白色描边空心圆，内部透明，不再显示叉号，避免被误认为删除 */
 .sc-asset-thumb--off .sc-asset-switch {
-  background: rgba(82, 82, 82, 0.9);
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.28), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.sc-asset-thumb--off .sc-asset-switch:hover:not(:disabled) {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.18);
 }
 
 .sc-asset-switch:hover:not(:disabled) {
   transform: scale(1.08);
+}
+
+/* 启用状态加内描边，与空心圆的视觉重量对齐 */
+.sc-asset-thumb:not(.sc-asset-thumb--off) .sc-asset-switch {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .sc-asset-switch:disabled {
