@@ -19,6 +19,8 @@ export interface TaskStatus {
   next_run_at: string | null;
   last_status: string | null;
   last_error: string | null;
+  /** 最近一次成功执行的结果摘要（后端把任务返回值存进 last_error 字段后拆分） */
+  last_result: string | null;
   last_duration: number | null;
   run_count: number;
 }

@@ -52,3 +52,8 @@ class SteamPlaySession(BaseModel):
         default="recently_played",
         comment="数据来源: recently_played / owned",
     )
+    last_played_on: Mapped[Optional[datetime]] = mapped_column(
+        DateTime,
+        nullable=True,
+        comment="相对准确的最近退出日期（取 Steam 概况 lastlogoff）",
+    )

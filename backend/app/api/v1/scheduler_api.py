@@ -37,6 +37,7 @@ class TaskStatusResponse(BaseModel):
     next_run_at: Optional[datetime]
     last_status: Optional[str]
     last_error: Optional[str]
+    last_result: Optional[str]
     last_duration: Optional[int]
     run_count: int
 
@@ -86,7 +87,16 @@ async def get_all_tasks(
                 last_run_at=record.last_run_at if record else None,
                 next_run_at=record.next_run_at if record else None,
                 last_status=record.last_status if record else None,
-                last_error=record.last_error if record else None,
+                last_error=(
+                    record.last_error
+                    if record and record.last_status == "failed"
+                    else None
+                ),
+                last_result=(
+                    record.last_error
+                    if record and record.last_status != "failed"
+                    else None
+                ),
                 last_duration=record.last_duration if record else None,
                 run_count=record.run_count if record else 0,
             )
@@ -126,7 +136,16 @@ async def get_task_detail(
         last_run_at=record.last_run_at if record else None,
         next_run_at=record.next_run_at if record else None,
         last_status=record.last_status if record else None,
-        last_error=record.last_error if record else None,
+        last_error=(
+            record.last_error
+            if record and record.last_status == "failed"
+            else None
+        ),
+        last_result=(
+            record.last_error
+            if record and record.last_status != "failed"
+            else None
+        ),
         last_duration=record.last_duration if record else None,
         run_count=record.run_count if record else 0,
     )

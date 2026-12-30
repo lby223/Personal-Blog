@@ -18,7 +18,7 @@ async def sync_steam_games():
     steam_id = settings.STEAM_DEFAULT_USER_ID
     if not steam_id or not settings.STEAM_API_KEY:
         logger.warning("Steam API Key 或默认用户 ID 未配置，跳过同步")
-        return "未配置"
+        raise RuntimeError("Steam API Key 或默认用户 ID 未配置，无法同步游戏库")
 
     db = SessionLocal()
     try:
@@ -35,7 +35,7 @@ async def sync_steam_games():
         logger.info(msg)
         return msg
     except Exception as e:
-        logger.error(f"Steam 游戏同步失败: {e}")
+        logger.error(f"Steam 游戏同步失败: {type(e).__name__}: {e}")
         raise
     finally:
         db.close()
@@ -47,7 +47,7 @@ async def sync_steam_play_snapshot():
     官方接口只给累计总量与最近两周增量，没有逐日历史；
     通过每天滚动快照，逐步积累时间轴数据（快讯）。
     """
-    from datetime import date
+    from datetime import date, datetime
     from sqlalchemy import select
     from app.core.config import settings
     from app.core.database import SessionLocal
@@ -57,9 +57,13 @@ async def sync_steam_play_snapshot():
     steam_id = settings.STEAM_DEFAULT_USER_ID
     if not steam_id or not settings.STEAM_API_KEY:
         logger.warning("Steam 未配置，跳过近两周快照")
-        return "未配置"
+        raise RuntimeError("Steam 未配置（API Key 或 SteamID），无法同步近两周游玩")
 
     steam = create_steam_service()
+    # Steam 官方接口本身没有“上次游玩时间”，只能拿到近两周/累计时长与当前状态；
+    # 这里额外查一次玩家概况里的 lastlogoff（UTC 秒级时间戳），
+    # 该值只在真正退出游戏后更新，可以用它精确记录“上次退出时间”。
+    summary = await steam.get_player_summary(steam_id)
     recent = await steam.get_recently_played_games(steam_id)
     current = await steam.get_current_game(steam_id)
 
@@ -117,6 +121,30 @@ async def sync_steam_play_snapshot():
                     playtime_2weeks=0, playtime_forever=0,
                 ))
                 written += 1
+
+        # 上次退出时间：Steam 概况的 lastlogoff（UTC 秒级时间戳）
+        # 该值只在真正退出游戏后更新，比快照轮询更准；
+        # 写入今天的快照行，只在有游玩记录的游戏上赋值。
+        last_logoff = None
+        if isinstance(summary, dict):
+            last_logoff = summary.get("lastlogoff")
+        if last_logoff:
+            stamp = datetime.fromtimestamp(float(last_logoff)).date()
+            for g in games:
+                appid = int(g.get("appid", 0) or 0)
+                if not appid:
+                    continue
+                row = db.execute(
+                    select(SteamPlaySession).where(
+                        SteamPlaySession.steam_appid == appid,
+                        SteamPlaySession.snapshot_on == today,
+                    )
+                ).scalars().first()
+                if row is not None:
+                    row.last_played_on = stamp
+            logger.info(f"已写入最近退出日期: {stamp}")
+        else:
+            logger.info("Steam 玩家概况未返回 lastlogoff，跳过上次退出时间更新")
 
         db.commit()
         msg = f"Steam 近两周快照完成: 写入 {written} 条, 今日在玩 {gameid or '无'}"
