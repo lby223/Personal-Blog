@@ -108,10 +108,12 @@ const nextConfig = {
   // 图片优化配置
   images: { 
     // 启用图片优化以提升性能
-    formats: ['image/avif', 'image/webp'], // 优先使用现代格式
+    // 用 webp 而不是 avif：AVIF 编码在 1C2G 小机上单张就要 500ms+，会拖垮首屏/SSR 图片优化
+    formats: ['image/webp'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-    minimumCacheTTL: 60, // 图片缓存时间（秒）
+    // 7 天：Steam 封面基本不变，避免代理被反复打爆
+    minimumCacheTTL: 604800,
     // 图片质量配置（Next.js 16 要求）
     qualities: [75, 85, 100],
     remotePatterns: [
@@ -189,6 +191,22 @@ const nextConfig = {
       {
         protocol: 'https',
         hostname: 'cdn.jsdelivr.net',
+        pathname: '/**',
+      },
+      // Steam 游戏封面（/games 页 next/image 优化源）
+      {
+        protocol: 'https',
+        hostname: 'shared.akamai.steamstatic.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.cloudflare.steamstatic.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'cdn.akamai.steamstatic.com',
         pathname: '/**',
       },
     ],

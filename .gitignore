@@ -59,8 +59,9 @@ Thumbs.db
 # ==================== 编辑器 ====================
 .vscode/
 .idea/
-# admin/dist 属于构建产物，按上文 dist/ 规则统一忽略，不入库
-# 克隆后在 admin/ 下执行 npm ci && npm run build 即可生成
+# ==================== 特例：admin/dist 是运行中的后台产物，必须入库 ====================
+!admin/dist/
+!admin/dist/**
 
 # ==================== 构建残留目录 ====================
 frontend-dist.new/
@@ -71,3 +72,8 @@ frontend-dist.failed*/
 # ==================== 已废弃的旧后端副本 ====================
 # 后端实际运行目录是 backend/，根目录 app/ 是重构前的遗留副本，不再维护
 /app/
+
+# 凭据文件绝不入库
+.git-credentials
+.env.local.bak*
+frontend/BUILD_ID.prev

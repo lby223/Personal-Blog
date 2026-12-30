@@ -351,7 +351,14 @@ export default function Live2DViewer() {
       } catch (err) {
         if (mounted) {
           const msg = err instanceof Error ? err.message : 'Failed to load Live2D'
-          setError(msg.includes('404') || msg.includes('fetch') ? '看板娘模型未就绪，请执行: npm run copy:live2d' : msg)
+          // 浏览器不支持 WebGL（无硬件加速、无头环境）时看板娘本就无法渲染，
+          // 这是预期内的降级，不弹红色报错条
+          const isWebGLUnsupported = msg.includes('WebGL unsupported')
+          if (isWebGLUnsupported) {
+            setError(null)
+          } else {
+            setError(msg.includes('404') || msg.includes('fetch') ? '看板娘模型未就绪，请执行: npm run copy:live2d' : msg)
+          }
         }
       }
     }

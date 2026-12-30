@@ -8,6 +8,24 @@ import { revalidateSiteConfig } from '../utils/cache';
 import { useToast } from '../components/useToast';
 import './SiteConfig.css';
 
+/**
+ * 后台 v2 前端（/admin）与后端 API 同源于统一网关，但 API 走 /api/v1 前缀。
+ * 数据库里 site_icon / profile_image 存的是 /api/v1/proxy/oss/... 形态，
+ * 直接放进 <img src> 会被 SPA 的 /admin 基址吃掉，页面显示成破图。
+ * 这里统一改写为浏览器可直接请求的 API 相对地址。
+ */
+function resolveAssetUrl(raw?: string | null): string {
+  if (!raw) return ''
+  const url = String(raw).trim()
+  if (!url) return ''
+  if (/^(https?:)?\/\//.test(url) || url.startsWith('data:')) return url
+  // 已是 /api/v1 前缀：相对站点根，浏览器按当前 origin 解析即可
+  if (url.startsWith('/api/')) return url
+  if (url.startsWith('/')) return `/api/v1/proxy/oss${url}`
+  return `/api/v1/proxy/oss/${url.replace(/^\/+/, '')}`
+}
+
+
 // 后端 create 接口仅 site_name 必填，其余字段可选
 interface SiteConfigForm {
   site_name: string;
@@ -695,7 +713,7 @@ export default function SiteConfig() {
             <label className="wc-label">网站图标</label>
             <div className="sc-image-section">
               {(config.site_icon || formData.site_icon) && (
-                <img src={formData.site_icon || config.site_icon || ''} alt="网站图标" className="sc-image-preview" />
+                <img src={resolveAssetUrl(formData.site_icon || config.site_icon || '')} alt="网站图标" className="sc-image-preview" />
               )}
               <div className="sc-image-controls">
                 {editing ? (
@@ -715,7 +733,7 @@ export default function SiteConfig() {
                       {uploadingIcon ? '上传中...' : <><Upload size={16} /> 上传图标</>}
                     </button>
                     {config.site_icon && (
-                      <a href={config.site_icon} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-ghost"><ExternalLink size={14} /> 查看图标</a>
+                      <a href={resolveAssetUrl(config.site_icon)} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-ghost"><ExternalLink size={14} /> 查看图标</a>
                     )}
                   </>
                 )}
@@ -727,7 +745,7 @@ export default function SiteConfig() {
             <label className="wc-label">个人资料图片</label>
             <div className="sc-image-section">
               {(config.profile_image || formData.profile_image) && (
-                <img src={formData.profile_image || config.profile_image || ''} alt="个人资料" className="sc-image-preview sc-image-large" />
+                <img src={resolveAssetUrl(formData.profile_image || config.profile_image || '')} alt="个人资料" className="sc-image-preview sc-image-large" />
               )}
               <div className="sc-image-controls">
                 {editing ? (
@@ -747,7 +765,7 @@ export default function SiteConfig() {
                       {uploadingProfile ? '上传中...' : <><Upload size={16} /> 上传头像</>}
                     </button>
                     {config.profile_image && (
-                      <a href={config.profile_image} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-ghost"><ExternalLink size={14} /> 查看图片</a>
+                      <a href={resolveAssetUrl(config.profile_image)} target="_blank" rel="noopener noreferrer" className="wc-btn wc-btn-ghost"><ExternalLink size={14} /> 查看图片</a>
                     )}
                   </>
                 )}
@@ -799,7 +817,7 @@ export default function SiteConfig() {
                               key={`${item.url}-${index}`}
                               className={`sc-asset-thumb${item.enabled ? '' : ' sc-asset-thumb--off'}`}
                             >
-                              <img src={item.url} alt={`${label} ${index + 1}`} loading="lazy" />
+                              <img src={resolveAssetUrl(item.url)} alt={`${label} ${index + 1}`} loading="lazy" />
                               <button
                                 type="button"
                                 className="sc-asset-switch"

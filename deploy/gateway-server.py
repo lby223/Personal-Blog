@@ -280,14 +280,27 @@ def build_handler(gate: tuple[str, str] | None):
                         if not chunk:
                             break
                         chunks.append(chunk)
-                    self._relay(upstream.status, upstream.getheaders(), b"".join(chunks), public_web)
+                    self._relay(
+                        upstream.status,
+                        upstream.getheaders(),
+                        b"".join(chunks),
+                        public_web,
+                        req_proto=self.request_version,
+                    )
                 finally:
                     conn.close()
             except (OSError, http.client.HTTPException) as err:
                 self.log_error("upstream error %s%s: %s", origin, target_path, err)
                 self._plain(HTTPStatus.BAD_GATEWAY, "上游服务暂时不可用")
 
-        def _relay(self, status: int, headers, body: bytes, public_web: bool = False) -> None:
+        def _relay(
+            self,
+            status: int,
+            headers,
+            body: bytes,
+            public_web: bool = False,
+            req_proto: str | None = None,
+        ) -> None:
             self.send_response(status)
             set_cookie: list[str] = []
             web_target = False
@@ -320,6 +333,11 @@ def build_handler(gate: tuple[str, str] | None):
                         cookie = cookie.rstrip() + "; Secure"
                     self.send_header("Set-Cookie", cookie)
             self.send_header("Content-Length", str(len(body)))
+            # Python 的 BaseHTTPRequestHandler 按 HTTP/1.0 回写，且不发 Connection 头，
+            # 中间反代（Caddy）会按短连接处理：对 HTTP/2 客户端表现为"响应体被丢、200 但 0 字节"。
+            # 这里显式回 Connection: close，让上游的语义与真实一致。
+            self.send_header("Connection", "close")
+            self.close_connection = True
             if not web_target:
                 self._send_common_headers(False)
             self.end_headers()

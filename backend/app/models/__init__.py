@@ -14,6 +14,7 @@ from .refresh_session import RefreshSession
 from .request_log import RequestLog
 from .resource_link import ResourceLink
 from .scheduled_task import ScheduledTask
+from .steam_play import SteamPlaySession
 from .site_config import SiteConfig
 from .skill import Skill, SkillCategory, SkillLevel
 from .skill_period import SkillPeriod
@@ -53,4 +54,5 @@ __all__ = [
     "ScheduledTask",
     "RefreshSession",
     "Sponsor",
+    "SteamPlaySession",
 ]

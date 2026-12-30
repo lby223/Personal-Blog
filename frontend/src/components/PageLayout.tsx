@@ -9,12 +9,23 @@ interface PageLayoutProps {
   rightSidebar?: ReactNode
   content: ReactNode
   forceThreeColumn?: boolean
+  /** 右栏吸附时距视口顶部的像素（games 页有 hero 图片，需要让出空间） */
+  rightSidebarStickyTop?: number
+  /** 左栏吸附时距视口顶部的像素 */
+  leftSidebarStickyTop?: number
 }
 
 const shellClass =
   'mobile-main container mx-auto max-md:px-3 max-md:py-2 max-md:pb-4 px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-8'
 
-export default function PageLayout({ leftSidebar, rightSidebar, content, forceThreeColumn = false }: PageLayoutProps) {
+export default function PageLayout({
+  leftSidebar,
+  rightSidebar,
+  content,
+  forceThreeColumn = false,
+  rightSidebarStickyTop,
+  leftSidebarStickyTop,
+}: PageLayoutProps) {
   const { sidebarPosition } = useLayout()
   const hasSidebar = !!(leftSidebar || rightSidebar)
 
@@ -36,7 +47,7 @@ export default function PageLayout({ leftSidebar, rightSidebar, content, forceTh
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8">
               {/* 左侧边栏 - 手机端隐藏，由底部 Tab / 更多菜单进入 */}
               <div className="hidden lg:block lg:col-span-3 order-2 lg:order-1">
-                <Sidebar position="left">
+                <Sidebar key="left-rail" position="left" stickyTop={leftSidebarStickyTop}>
                   {leftSidebar}
                 </Sidebar>
               </div>
@@ -49,7 +60,7 @@ export default function PageLayout({ leftSidebar, rightSidebar, content, forceTh
               {/* 右侧边栏 - 最新动态、RSS、音乐 */}
               {rightSidebar && (
                 <div className="hidden lg:block lg:col-span-3 order-3">
-                  <Sidebar position="right">
+                  <Sidebar key="right-rail" position="right" stickyTop={rightSidebarStickyTop} align="start">
                     {rightSidebar}
                   </Sidebar>
                 </div>
@@ -66,7 +77,7 @@ export default function PageLayout({ leftSidebar, rightSidebar, content, forceTh
     <div className={shellClass} suppressHydrationWarning>
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-4 sm:gap-6 lg:gap-8" suppressHydrationWarning>
         <div className="hidden lg:block order-2 lg:order-1">
-          <Sidebar position="left">
+          <Sidebar position="left" stickyTop={leftSidebarStickyTop ?? rightSidebarStickyTop}>
             {leftSidebar}
             {rightSidebar}
           </Sidebar>

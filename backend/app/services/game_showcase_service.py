@@ -10,7 +10,7 @@
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import desc, func, or_
+from sqlalchemy import desc, func, or_, text
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BadRequestException, NotFoundException
@@ -397,6 +397,17 @@ class GameShowcaseService:
         base_filters: list[Any] = [GameShowcase.is_active.is_(True)]
         if is_r18 is not None:
             base_filters.append(GameShowcase.is_r18 == is_r18)
+        # 只统计 Steam 官方确认该账号拥有的游戏：
+        # 早前的全量导入把并不拥有的游戏也写进了库，会让总时长虚高。
+        try:
+            owned_rows = self.db.execute(
+                text("SELECT steam_appid FROM steam_owned_game")
+            ).all()
+            owned = {str(r[0]) for r in owned_rows}
+            if owned:
+                base_filters.append(GameShowcase.steam_appid.in_(owned))
+        except Exception as exc:
+            logger.warning(f"读取 steam_owned_game 失败，本次统计不做拥有过滤: {exc}")
         total = (
             self.db.query(func.count(GameShowcase.id)).filter(*base_filters).scalar()
             or 0

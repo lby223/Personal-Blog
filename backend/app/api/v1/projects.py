@@ -178,7 +178,10 @@ def create_project(
         raise
     except Exception as e:
         logger.error(f"创建项目记录失败: {e}")
-        raise HTTPException(status_code=500, detail="创建项目记录失败")
+        message = str(e) or "创建项目记录失败"
+        # 解析阶段的网络/平台错误属于「上游不可用」，用 502 让前端能显示具体原因
+        status = 502 if "无法获取" in message else 500
+        raise HTTPException(status_code=status, detail=message)
 
 
 @router.put("/{project_id}", response_model=Dict)
