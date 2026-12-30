@@ -14,7 +14,6 @@ email-validator==2.1.0
 # Database
 sqlalchemy==2.0.23
 alembic==1.13.1
-psycopg2-binary==2.9.9
 # 1.1.1 修复 CVE-2024-36039（SQL 注入）
 PyMySQL==1.1.1
 # 50.0.1 修复 CVE-2026-26007/CVE-2026-69249/CVE-2026-69247 及内置 OpenSSL（GHSA-537c-gmf6-5ccf）

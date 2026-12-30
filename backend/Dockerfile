@@ -1,7 +1,7 @@
 # ==========================================
 # 阶段一：构建环境 (Builder)
 # ==========================================
-FROM python:3.11-slim as builder
+FROM python:3.12-slim AS builder
 
 WORKDIR /app
 
@@ -9,7 +9,7 @@ WORKDIR /app
 RUN sed -i 's|http://deb.debian.org/debian|http://mirrors.tencentyun.com/debian|g' /etc/apt/sources.list.d/debian.sources &&     sed -i 's|http://deb.debian.org/debian-security|http://mirrors.tencentyun.com/debian-security|g' /etc/apt/sources.list.d/debian.sources
 
 # 2. 安装编译依赖
-RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     libpq-dev     && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends     build-essential     && rm -rf /var/lib/apt/lists/*
 
 # 3. 准备 Python 虚拟环境
 RUN python -m venv /opt/venv
@@ -23,15 +23,15 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel -i https://mirrors
 # ==========================================
 # 阶段二：运行环境 (Runtime)
 # ==========================================
-FROM python:3.11-slim as runtime
+FROM python:3.12-slim AS runtime
 
 WORKDIR /app
 
 # 1. 运行时也要换源 (否则安装 curl 会卡住)
 RUN sed -i 's|http://deb.debian.org/debian|http://mirrors.tencentyun.com/debian|g' /etc/apt/sources.list.d/debian.sources &&     sed -i 's|http://deb.debian.org/debian-security|http://mirrors.tencentyun.com/debian-security|g' /etc/apt/sources.list.d/debian.sources
 
-# 2. 安装运行时必要组件 (libpq5用于数据库, curl用于健康检查, gosu用于权限降级, tzdata用于时区; upgrade 同步基础镜像安全更新, 修复 util-linux/openssl 等 CVE)
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && apt-get install -y --no-install-recommends     libpq5     curl     gosu     tzdata     && rm -rf /var/lib/apt/lists/*     && useradd --create-home --shell /bin/bash appuser
+# 2. 安装运行时必要组件 (curl用于健康检查, gosu用于权限降级, tzdata用于时区; upgrade 同步基础镜像安全更新, 修复 util-linux/openssl 等 CVE)
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && apt-get install -y --no-install-recommends     curl     gosu     tzdata     && rm -rf /var/lib/apt/lists/*     && useradd --create-home --shell /bin/bash appuser
 
 # 2.1 升级基础镜像自带的 /usr/local pip/setuptools/wheel (Trivy 会扫描此处; setuptools>=78.1.1 修复 CVE-2025-47273, wheel>=0.46.2 修复 CVE-2026-24049)
 RUN /usr/local/bin/python -m pip install --no-cache-dir --upgrade pip setuptools wheel -i https://mirrors.tencentyun.com/pypi/simple
