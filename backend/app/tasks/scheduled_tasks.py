@@ -39,6 +39,19 @@ def register_all_tasks(scheduler: TaskScheduler) -> None:
         minute=0,
     )
 
+    # Steam 近两周游玩快照（时间轴数据源）
+
+    from app.tasks.steam_tasks import sync_steam_play_snapshot
+
+    scheduler.add_job(
+        name="steam_play_sync",
+        func=sync_steam_play_snapshot,
+        trigger="cron",
+        description="每日抓取 Steam 近两周游玩与当前在玩快照",
+        hour=6,
+        minute=0,
+    )
+
     # ==================== 项目模块 ====================
 
     from app.tasks.project_tasks import sync_project_repo_stats

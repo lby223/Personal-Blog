@@ -69,6 +69,59 @@ class ProjectParserService:
 
         raise ValueError("不支持的项目URL")
 
+    def _fetch_github_repo_api(self, owner: str, repo: str) -> Dict:
+        """通过 GitHub 官方 JSON API 获取仓库信息（网页整页在国内经常 >10s，API 通常 <1s）"""
+        api_url = f"https://api.github.com/repos/{owner}/{repo}"
+        response = self._safe_get(api_url)
+        response.raise_for_status()
+        return response.json()
+
+    def extract_github_info_via_api(self, url: str) -> Dict:
+        """
+        优先路径：GitHub 官方 JSON API（名称/描述/星标/复刻/头像/语言）。
+
+        比抓网页快得多且页面改版不影响结果；
+        失败（限流、网络、字段缺失）时抛异常，由 extract_github_info 回退网页解析。
+        """
+        _, project_path = self.parse_project_url(url)
+        owner, repo = project_path.split("/")
+
+        data = self._fetch_github_repo_api(owner, repo)
+        if not isinstance(data, dict) or not data.get("full_name"):
+            raise ValueError("GitHub API 返回内容不完整")
+
+        api_languages = self._fetch_github_languages(
+            f"https://api.github.com/repos/{owner}/{repo}/languages"
+        )
+        languages = api_languages
+
+        # 语言走 /languages（代码体积），数据结构与网页路径一致
+        language_stats = self._build_language_stats(languages)
+
+        owner_info = data.get("owner") or {}
+        avatar_url = owner_info.get("avatar_url") or ""
+        description = (data.get("description") or "").strip()
+
+        logger.info(
+            f"GitHub API 解析成功: {owner}/{repo} stars={data.get('stargazers_count')} "
+            f"forks={data.get('forks_count')} languages={len(languages)}"
+        )
+
+        return {
+            "name": data.get("name") or repo,
+            "description": description,
+            "owner": owner,
+            "repository_name": repo,
+            "platform": "github",
+            "url": url,
+            "avatar_url": avatar_url,
+            "stars_count": int(data.get("stargazers_count") or 0),
+            "forks_count": int(data.get("forks_count") or 0),
+            "language_stats": language_stats,
+            "languages": languages,
+            "is_private": 0,
+        }
+
     def extract_github_info(self, url: str) -> Dict:
         """
         从GitHub项目页面提取项目信息
@@ -79,6 +132,13 @@ class ProjectParserService:
         Returns:
             包含项目信息的字典
         """
+        # 优先走 GitHub JSON API：国内到 github.com 整页 HTML 常需 10s+，
+        # 抓网页会超时（日志里的 read operation timed out），且更容易被改版打断。
+        try:
+            return self.extract_github_info_via_api(url)
+        except Exception as api_error:
+            logger.warning(f"GitHub API 解析失败，回退网页解析: {api_error}")
+
         try:
             # 禁止跟随重定向，防止借助 3xx 跳转绕过域名白名单
             response = self._safe_get(url)

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_superuser, get_db
+from app.core.task_registry import task_registry
 from app.core.unified_logging import get_logger
 from app.models.user import User
 from app.schemas.game_showcase import (
@@ -196,6 +197,110 @@ async def sync_from_steam(
     except Exception as e:
         logger.error(f"Steam 同步失败: {e}")
         raise HTTPException(status_code=500, detail="同步失败")
+
+
+# ==================== 异步导入（避免网关超时） ====================
+
+# 导入与同步共用一个任务类型：它们都要逐个拉 Store 详情，同一时刻只允许跑一个
+STEAM_IMPORT_TASK_KIND = "steam_import"
+
+
+def _submit_steam_task(
+    db: Session,
+    steam_id: str,
+    import_all: bool,
+    default_status: str,
+):
+    """把一次 Steam 导入/同步提交为后台任务，返回初始状态"""
+    service = GameShowcaseService(db)
+
+    def factory(state):
+        """每个任务独占一个 state，进度直接写进它自己"""
+
+        def progress(done: int, total: int, message: str = "") -> None:
+            state.done = done
+            state.total = total
+            if message:
+                state.message = message
+
+        async def _run():
+            return await service.import_from_steam(
+                steam_id=steam_id,
+                import_all=import_all,
+                default_status=default_status,
+                progress=progress,
+            )
+
+        return _run()
+
+    return task_registry.submit(STEAM_IMPORT_TASK_KIND, factory)
+
+
+@router.post("/import-from-steam/async")
+async def import_from_steam_async(
+    request: SteamImportRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """
+    提交 Steam 导入任务，立即返回 task_id
+
+    全库导入要逐个拉取 Store 详情（约 1 秒/个），同步接口会超过网关 120 秒超时。
+    这里改为后台执行，前端用 import-status 轮询进度。
+    """
+    steam_id = (request.steam_id or "").strip()
+    if not steam_id:
+        raise HTTPException(status_code=400, detail="请输入 Steam 64位用户ID")
+
+    state = _submit_steam_task(
+        db, steam_id, request.import_all, request.default_status
+    )
+    return {"task_id": state.task_id, "status": state.status}
+
+
+@router.post("/sync-from-steam/async")
+async def sync_from_steam_async(
+    steam_id: str = Query(..., description="Steam 64位用户ID"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """提交 Steam 同步任务（只处理有游玩时长的游戏），立即返回 task_id"""
+    steam_id = (steam_id or "").strip()
+    if not steam_id:
+        raise HTTPException(status_code=400, detail="请输入 Steam 64位用户ID")
+
+    state = _submit_steam_task(db, steam_id, False, "playing")
+    return {"task_id": state.task_id, "status": state.status}
+
+
+@router.get("/import-status")
+async def get_latest_import_status(
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """查询最近一次导入任务（刷新页面后可恢复进度显示）"""
+    state = task_registry.latest(STEAM_IMPORT_TASK_KIND)
+    if not state:
+        return {
+            "task_id": None,
+            "status": "idle",
+            "done": 0,
+            "total": 0,
+            "message": "",
+            "result": None,
+        }
+    return state.to_dict()
+
+
+@router.get("/import-status/{task_id}")
+async def get_import_status(
+    task_id: str,
+    current_user: User = Depends(get_current_active_superuser),
+):
+    """按 task_id 查询导入任务进度"""
+    state = task_registry.get(task_id)
+    if not state:
+        raise HTTPException(status_code=404, detail="任务不存在或已过期")
+    return state.to_dict()
 
 
 # ==================== 单个游戏 CRUD ====================

@@ -302,6 +302,9 @@ class BaseConfig(BaseSettings):
     # Steam API配置（从 .env 文件中读取）
     STEAM_API_KEY: str = ""
     STEAM_DEFAULT_USER_ID: str = ""
+    # Steam API 单次请求超时（秒）与重试次数；出口偶发卡死，短超时+重试更稳
+    STEAM_API_TIMEOUT: int = 10
+    STEAM_API_RETRIES: int = 5
 
     # 基类安全默认值，子类按环境覆盖；main.py 的 settings.DEBUG 消费依赖基类类型上存在该属性
     DEBUG: bool = False
