@@ -68,6 +68,16 @@ export interface ImportFromSteamResponse {
   message?: string;
 }
 
+export interface ImportTaskStatus {
+  task_id: string | null;
+  kind?: string;
+  status: 'idle' | 'pending' | 'running' | 'done' | 'failed';
+  done: number;
+  total: number;
+  message: string;
+  result?: ImportFromSteamResponse | null;
+}
+
 export const gameShowcaseApi = {
   getList: (params?: {
     page?: number;
@@ -153,6 +163,35 @@ export const gameShowcaseApi = {
         `${baseUrl}/api/v1/game-showcase/sync-from-steam?steam_id=${encodeURIComponent(steamId)}`,
         null,
         { headers: getHeaders(), timeout: 120000 }
+      )
+      .then((r) => r.data),
+
+  // ---- 异步任务版：提交后立即返回 task_id，前端轮询状态 ----
+  startImportFromSteam: (data: ImportFromSteamRequest) =>
+    axios
+      .post<{ task_id: string; status: string }>(
+        `${baseUrl}/api/v1/game-showcase/import-from-steam/async`,
+        data,
+        { headers: getHeaders() }
+      )
+      .then((r) => r.data),
+
+  startSyncFromSteam: (steamId: string) =>
+    axios
+      .post<{ task_id: string; status: string }>(
+        `${baseUrl}/api/v1/game-showcase/sync-from-steam/async?steam_id=${encodeURIComponent(steamId)}`,
+        null,
+        { headers: getHeaders() }
+      )
+      .then((r) => r.data),
+
+  getImportStatus: (taskId?: string) =>
+    axios
+      .get<ImportTaskStatus>(
+        taskId
+          ? `${baseUrl}/api/v1/game-showcase/import-status/${encodeURIComponent(taskId)}`
+          : `${baseUrl}/api/v1/game-showcase/import-status`,
+        { headers: getHeaders() }
       )
       .then((r) => r.data),
 };

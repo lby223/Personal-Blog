@@ -66,6 +66,12 @@ export default function Games() {
   const [showImport, setShowImport] = useState(false);
   const [importLoading, setImportLoading] = useState(false);
   const [syncLoading, setSyncLoading] = useState(false);
+  const [taskStatus, setTaskStatus] = useState<{
+    status: 'idle' | 'pending' | 'running' | 'done' | 'failed';
+    done: number;
+    total: number;
+    message: string;
+  } | null>(null);
   const [filter, setFilter] = useState({
     status: '',
     platform: '',
@@ -122,22 +128,48 @@ export default function Games() {
     if (showStats) loadStats();
   }, [showStats]);
 
+  /** 轮询后台导入任务，直到 done/failed */
+  const pollTask = useCallback(async () => {
+    for (let i = 0; i < 300; i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      let st;
+      try {
+        st = await gameShowcaseApi.getImportStatus();
+      } catch {
+        continue;
+      }
+      setTaskStatus({
+        status: st.status,
+        done: st.done,
+        total: st.total,
+        message: st.message,
+      });
+      if (st.status === 'done') {
+        loadGames();
+        break;
+      }
+      if (st.status === 'failed') {
+        break;
+      }
+    }
+  }, [loadGames]);
+
   const handleImport = async () => {
     if (!importForm.steam_id.trim()) {
       alert('请输入 Steam 64位用户ID');
       return;
     }
     setImportLoading(true);
+    setTaskStatus({ status: 'pending', done: 0, total: 0, message: '提交中…' });
     try {
-      const res = await gameShowcaseApi.importFromSteam({
+      await gameShowcaseApi.startImportFromSteam({
         steam_id: importForm.steam_id.trim(),
         import_all: importForm.import_all,
         default_status: importForm.default_status,
       });
-      alert(requestError(res).message || `导入完成: 新增 ${res?.imported ?? 0}, 更新 ${res?.updated ?? 0}`);
+      await pollTask();
       setShowImport(false);
       setImportForm((f) => ({ ...f, steam_id: '' }));
-      loadGames();
     } catch (e) {
       const msg = requestError(e).message ?? '导入失败';
       alert(typeof msg === 'object' ? JSON.stringify(msg) : msg);
@@ -152,10 +184,10 @@ export default function Games() {
       return;
     }
     setSyncLoading(true);
+    setTaskStatus({ status: 'pending', done: 0, total: 0, message: '提交中…' });
     try {
-      const res = await gameShowcaseApi.syncFromSteam(importForm.steam_id.trim());
-      alert(requestError(res).message || '同步完成');
-      loadGames();
+      await gameShowcaseApi.startSyncFromSteam(importForm.steam_id.trim());
+      await pollTask();
     } catch (e) {
       alert(requestError(e).message || '同步失败');
     } finally {
@@ -369,6 +401,30 @@ export default function Games() {
               </button>
             </div>
             <div className="wc-modal-body">
+              {taskStatus && taskStatus.status !== 'idle' && (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ fontSize: 13, color: '#9ca3af', marginBottom: 4 }}>
+                    {taskStatus.message || '处理中…'}
+                  </div>
+                  {taskStatus.total > 0 && (
+                    <div style={{ height: 8, background: '#e5e7eb', borderRadius: 4, overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${Math.min(100, Math.round((taskStatus.done / taskStatus.total) * 100))}%`,
+                          height: '100%',
+                          background: '#2563eb',
+                          transition: 'width 0.3s',
+                        }}
+                      />
+                    </div>
+                  )}
+                  {taskStatus.total > 0 && (
+                    <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>
+                      {taskStatus.done} / {taskStatus.total}
+                    </div>
+                  )}
+                </div>
+              )}
               <p className="wc-help games-modal-hint">
                 Steam 64位用户ID 可从个人资料 URL 获取，如 https://steamcommunity.com/profiles/your-steam-user-id/
               </p>
