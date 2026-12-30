@@ -3,6 +3,20 @@ import { getApiBaseUrl, getAllowedOrigins } from '@/lib/env'
 import { logger } from '@/lib/logger'
 import { DEFAULT_VALUES } from '@/constants'
 
+/**
+ * 后端把 theme_assets 存成 JSON 字符串，前端组件（Hero / ArchiveHeroBanner）
+ * 期望的是对象。这里就地解析，避免下游各自 JSON.parse 丢掉字段。
+ * 解析失败时原样返回，由调用方按字符串兜底。
+ */
+function parseThemeAssets(raw: unknown): unknown {
+  if (typeof raw !== 'string' || !raw.trim()) return raw ?? null
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return raw
+  }
+}
+
 export async function GET(request: NextRequest) {
   const API_BASE_URL = getApiBaseUrl()
   const url = `${API_BASE_URL}/api/v1/site-config/public`
@@ -52,6 +66,12 @@ export async function GET(request: NextRequest) {
     }
 
     const data = await response.json()
+
+    if (data && typeof data === 'object') {
+      ;(data as Record<string, unknown>).theme_assets = parseThemeAssets(
+        (data as Record<string, unknown>).theme_assets
+      )
+    }
 
     // 获取请求来源
     const origin = request.headers.get('origin') || ''

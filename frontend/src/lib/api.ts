@@ -1348,6 +1348,14 @@ export interface GameShowcase {
   release_date?: string | null
   created_at?: string
   updated_at?: string
+  // 以下为后端补齐的游戏维度字段（可选，缺就降级）
+  appid?: string | number | null
+  play_time_minutes?: number | null
+  playtime_2weeks_minutes?: number | null
+  cover_portrait_url?: string | null
+  cover_hero_url?: string | null
+  cover_available?: boolean | null
+  last_played_on?: string | null
 }
 
 export interface GamesStats {
@@ -1362,6 +1370,7 @@ export interface GamesStats {
 }
 
 export interface GamesOverviewResponse {
+  updated_at?: string | null
   stats: GamesStats
   recent_games: GameShowcase[]
   playing_games: GameShowcase[]
@@ -1388,6 +1397,167 @@ export interface GamesListParams {
 }
 
 /** 获取游戏展示首页概览 GET /api/v1/games/；浏览器端走同源代理 /api/games 避免 CORS */
+export interface GamePlayStatsItem {
+  cover_available?: boolean | null
+  cover_url?: string | null
+  cover_header_url?: string | null
+  cover_portrait_url?: string | null
+  cover_hero_url?: string | null
+  share_2weeks?: number | null
+  last_played_on?: string | null
+  category?: string | null
+  appid: string
+  title: string
+  cover_image_url?: string | null
+  steam_url?: string | null
+  playtime_2weeks_minutes: number
+  playtime_forever_minutes: number
+  first_seen_on?: string | null
+  in_game?: boolean
+}
+
+export interface GamePlayStatsResponse {
+  last_snapshot_at?: string | null
+  snapshot_days?: number | null
+  total_games?: number | null
+  snapshot_on: string | null
+  total_2weeks_minutes: number
+  total_forever_minutes: number
+  in_game: GamePlayStatsItem | null
+  recent_games: GamePlayStatsItem[]
+  library_total: unknown
+  data_hint?: string | null
+}
+
+export interface GamePlayTimelinePoint {
+  date: string
+  minutes: number
+  games: number
+  detail: { appid: string; title: string; minutes: number }[]
+}
+
+export interface GameYearReviewGame {
+  appid?: number | string
+  title: string
+  cover_image_url?: string | null
+  steam_url?: string | null
+  play_time_minutes: number
+  category?: string | null
+  developer?: string | null
+}
+
+export interface GameYearReviewRecent {
+  appid: string
+  title: string
+  cover_image_url?: string | null
+  steam_url?: string | null
+  playtime_2weeks_minutes: number
+  playtime_forever_minutes: number
+}
+
+export interface GameYearReviewAgg {
+  name: string
+  games: number
+  minutes: number
+}
+
+export interface GameYearReviewResponse {
+  year: number
+  total_minutes: number
+  monthly: number[]
+  active_days: number
+  snapshot_days: number
+  top_games: GameYearReviewGame[]
+  top_developers: GameYearReviewAgg[]
+  top_categories: GameYearReviewAgg[]
+  year_new_games: GameYearReviewGame[]
+  recent_2w: GameYearReviewRecent[]
+  new_this_month: GameYearReviewGame[]
+  data_hint?: string | null
+}
+
+export async function getYearReview(year: number): Promise<GameYearReviewResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/games/year-review?year=${year}`, {
+      next: { revalidate: 3600 },
+    })
+    if (!res.ok) return null
+    return await res.json()
+  } catch (e: unknown) {
+    if (e instanceof Error) logger.warn('Game year-review failed:', e.message)
+    return null
+  }
+}
+
+export interface GamePlayTimelineResponse {
+  since: string
+  points: GamePlayTimelinePoint[]
+  data_hint?: string | null
+}
+
+export async function getGamePlayStats(): Promise<GamePlayStatsResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/games/play-stats`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 60 },
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch (e) {
+    if (e instanceof Error) logger.warn('Game play-stats failed:', e.message)
+    return null
+  }
+}
+
+export async function getGamePlayTimeline(weeks = 12): Promise<GamePlayTimelineResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/games/play-timeline?weeks=${weeks}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 60 },
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch (e) {
+    if (e instanceof Error) logger.warn('Game play-timeline failed:', e.message)
+    return null
+  }
+}
+
+export interface RecentStartItem {
+  appid: string
+  title: string
+  cover_image_url?: string | null
+  steam_url?: string | null
+  first_seen_on: string
+  playtime_2weeks_minutes: number
+  playtime_forever_minutes: number
+  in_library: boolean
+}
+
+export interface RecentStartsResponse {
+  items: RecentStartItem[]
+  total: number
+  since: string
+  data_hint?: string | null
+}
+
+export async function getRecentStarts(limit = 24): Promise<RecentStartsResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/games/recent-starts?limit=${limit}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 60 },
+    })
+    if (!res.ok) return null
+    return res.json()
+  } catch (e) {
+    if (e instanceof Error) logger.warn('Game recent-starts failed:', e.message)
+    return null
+  }
+}
+
 export async function getGamesOverview(): Promise<GamesOverviewResponse | null> {
   const isClient = typeof window !== 'undefined'
   const url = isClient ? '/api/games?type=overview' : `${API_BASE_URL}/api/v1/games/`
@@ -3835,3 +4005,140 @@ export async function getSiteStats(): Promise<SiteStats | null> {
   }
 }
 
+/**
+ * 游戏展示：生涯回顾 / 洞察 / 周历 类型补充（P0-2）。
+ * 对应后端 /api/v1/games/year-review、/insights、/play-calendar。
+ */
+export interface GameYearReviewAggV2 {
+  key: string
+  name_en: string
+  name_zh: string
+  games: number
+  minutes: number
+  share: number
+}
+
+export interface GameYearReviewGameV2 {
+  appid?: number | string
+  title: string
+  cover_image_url?: string | null
+  steam_url?: string | null
+  play_time_minutes: number
+  category?: string | null
+  category_name_en?: string | null
+  category_name_zh?: string | null
+  developer?: string | null
+}
+
+/** 后端扩展字段（前端全部按可选处理，后端旧版本也不崩） */
+export interface GameYearReviewExtras {
+  ready?: boolean
+  progress_days?: number
+  required_days?: number
+  year_minutes_from_snapshots?: number
+  year_top_games?: GameYearReviewGameV2[]
+  all_time_minutes?: number
+  all_time_games_played?: number
+  all_time_top_games?: GameYearReviewGameV2[]
+  all_time_top_developers?: GameYearReviewAggV2[]
+  all_time_top_categories?: GameYearReviewAggV2[]
+  unknown_developer_minutes?: number
+}
+
+export interface GameInsightItem {
+  key: string
+  value: number | null
+  unit?: string | null
+  formula_note?: string | null
+  note?: string | null
+  record_days?: number | null
+  required_days?: number | null
+  total_games?: number | null
+  total_minutes?: number | null
+  snapshot_days?: number | null
+  active_days?: number | null
+  top_game?: { appid?: string; title?: string; minutes?: number } | null
+}
+
+export interface GameInsightsResponse {
+  backlog?: GameInsightItem | null
+  longest_streak?: GameInsightItem | null
+  top_share?: GameInsightItem | null
+  avg_session?: GameInsightItem | null
+  items?: GameInsightItem[]
+}
+
+export interface GamePlayCalendarDay {
+  date: string
+  minutes: number
+  games: unknown[]
+  weekday?: number
+  in_future?: boolean
+}
+
+export interface GamePlayCalendarWeek {
+  week_start: string
+  week_end: string
+  total_minutes: number
+  days: GamePlayCalendarDay[]
+}
+
+export interface GamePlayCalendarResponse {
+  weeks: number
+  range_start: string
+  range_end: string
+  has_data: boolean
+  active_days: number
+  total_minutes: number
+  weeks_data: GamePlayCalendarWeek[]
+}
+
+export interface GameSimilarItem {
+  appid: string
+  title: string
+  cover_image_url?: string | null
+  cover_portrait_url?: string | null
+  steam_url?: string | null
+  cover_available?: boolean
+}
+// ---- 游戏展示扩展接口（2026-12-30 重做）----
+export async function getGamesInsights(): Promise<GameInsightsResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/games/insights`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 60 },
+    })
+    if (!res.ok) return null
+    return (await res.json()) as GameInsightsResponse
+  } catch (e) {
+    if (e instanceof Error) logger.warn('Games insights failed:', e.message)
+    return null
+  }
+}
+
+export async function getGamePlayCalendar(weeks = 12): Promise<GamePlayCalendarResponse | null> {
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/v1/games/play-calendar?weeks=${weeks}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      next: { revalidate: 300 },
+    })
+    if (!res.ok) return null
+    return (await res.json()) as GamePlayCalendarResponse
+  } catch (e) {
+    if (e instanceof Error) logger.warn('Games play-calendar failed:', e.message)
+    return null
+  }
+}
+/** /play-calendar 返回的周骨架（后端字段名是 weeks_data） */
+export interface GamePlayCalendarLikeShape {
+  has_data?: boolean
+  weeks_data?: GamePlayCalendarWeek[]
+  days?: GamePlayCalendarDay[]
+}
+
+/** /play-calendar 包装类型：旧版本后端可能没有 weeks_data */
+export type GameCalendarLike = Partial<GamePlayCalendarResponse>
+/** /year-review 包装类型：扩展字段全部可选 */
+export type GameYearReviewLike = Partial<GameYearReviewResponse & GameYearReviewExtras>

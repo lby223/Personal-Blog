@@ -8,6 +8,10 @@ import { logger } from '@/lib/logger'
 
 interface SidebarProps {
   position?: 'left' | 'right'
+  /** 吸附时距视口顶部的像素，默认 80 */
+  stickyTop?: number
+  /** 'tail'（默认）只吸尾部两张卡；'start' 整列一起吸顶 */
+  align?: 'tail' | 'start'
   children: ReactNode
 }
 
@@ -29,7 +33,12 @@ function clearStickyStack(stack: HTMLElement) {
   stack.style.removeProperty('z-index')
 }
 
-export default function Sidebar({ position = 'left', children }: SidebarProps) {
+export default function Sidebar({
+  position = 'left',
+  stickyTop = SIDEBAR_STICKY_TOP,
+  align = 'tail',
+  children,
+}: SidebarProps) {
   const stackRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -39,6 +48,10 @@ export default function Sidebar({ position = 'left', children }: SidebarProps) {
     const desktopQuery = window.matchMedia('(min-width: 1024px)')
     let animationFrame = 0
 
+    /**
+     * align='start'：整列一起吸附（不会为了贴住最后两张卡而把顶部留空）。
+     * 默认 'tail'：只吸尾部两张卡，适合高瘦的左栏。
+     */
     const updateStickyTail = () => {
       if (animationFrame) return
       animationFrame = window.requestAnimationFrame(() => {
@@ -59,8 +72,19 @@ export default function Sidebar({ position = 'left', children }: SidebarProps) {
         }
 
         const availableHeight = window.innerHeight
-          - SIDEBAR_STICKY_TOP
+          - stickyTop
           - SIDEBAR_STICKY_BOTTOM_SAFE_AREA
+        const totalHeight = cards.reduce((sum, card) => sum + card.offsetHeight, 0)
+          + Math.max(0, cards.length - 1) * 24
+
+        if (align === 'start' && totalHeight <= availableHeight) {
+          cards.forEach(clearStickyCard)
+          stack.style.position = 'sticky'
+          stack.style.top = `${stickyTop}px`
+          stack.style.zIndex = '20'
+          return
+        }
+
         const lastCard = cards.at(-1)
         let stickyCards: HTMLElement[] = []
 
@@ -94,7 +118,7 @@ export default function Sidebar({ position = 'left', children }: SidebarProps) {
         // 同一个物理整体停在顶部；到达容器底部时也由浏览器整体释放。
         const stickyTailOffset = stickyCards[0].offsetTop
         stack.style.position = 'sticky'
-        stack.style.top = `${SIDEBAR_STICKY_TOP - stickyTailOffset}px`
+        stack.style.top = `${stickyTop - stickyTailOffset}px`
         stack.style.zIndex = '20'
       })
     }
@@ -120,7 +144,7 @@ export default function Sidebar({ position = 'left', children }: SidebarProps) {
         .filter((child): child is HTMLElement => child instanceof HTMLElement)
         .forEach(clearStickyCard)
     }
-  }, [])
+  }, [stickyTop, align])
 
   return (
     <aside
