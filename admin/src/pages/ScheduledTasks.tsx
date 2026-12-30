@@ -198,9 +198,14 @@ export default function ScheduledTasks() {
                       <span>上次运行: {formatTime(task.last_run_at)}</span>
                       <span>下次运行: {formatTime(task.next_run_at)}</span>
                     </div>
-                    {task.last_error && (
+                    {task.last_status === 'failed' && task.last_error && (
                       <div className="wc-alert wc-alert-error scheduled-tasks-last-error">
                         错误: {task.last_error}
+                      </div>
+                    )}
+                    {task.last_status !== 'failed' && task.last_result && (
+                      <div className="wc-alert wc-alert-success scheduled-tasks-last-result">
+                        结果: {task.last_result}
                       </div>
                     )}
                   </div>

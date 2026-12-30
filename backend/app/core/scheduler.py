@@ -324,17 +324,23 @@ class TaskScheduler:
                 ret = await asyncio.to_thread(job.func)
 
             duration = int(time.time() - start_time)
-            await self._record_success(job.name, duration)
+            result_text = str(ret) if ret else None
+            await self._record_success(job.name, duration, result_text)
             result["success"] = True
             result["duration"] = duration
-            result["result"] = str(ret) if ret else None
-            logger.info(f"任务完成: {job.name} ({duration}s)")
+            result["result"] = result_text
+            logger.info(f"任务完成: {job.name}: {result_text or '(无输出)'} ({duration}s)")
 
         except asyncio.CancelledError:
             raise
         except Exception as e:
             duration = int(time.time() - start_time)
-            error_msg = str(e)
+            # 网络异常（如 httpx.ReadTimeout）的 str(e) 常为空字符串，
+            # 这里至少保留异常类型并附带底层原因，避免后台只显示一个没有任何信息的“失败”。
+            error_msg = str(e).strip() or type(e).__name__
+            reason = str(getattr(e, "__cause__", None) or getattr(e, "__context__", None) or "").strip()
+            if reason and reason not in error_msg:
+                error_msg = f"{error_msg}: {reason}"
             await self._record_failure(job.name, duration, error_msg)
             result["error"] = error_msg
             result["duration"] = duration
@@ -490,14 +496,23 @@ class TaskScheduler:
         finally:
             db.close()
 
-    async def _record_success(self, name: str, duration: int) -> None:
+    async def _record_success(
+        self, name: str, duration: int, result: Optional[str] = None
+    ) -> None:
         """记录成功执行"""
         try:
-            await asyncio.to_thread(self._record_success_sync, name, duration)
+            await asyncio.to_thread(self._record_success_sync, name, duration, result)
         except Exception as e:
             logger.warning(f"记录任务成功状态失败: {e}")
 
-    def _record_success_sync(self, name: str, duration: int) -> None:
+    def _record_success_sync(
+        self, name: str, duration: int, result: Optional[str] = None
+    ) -> None:
+        """成功记录：同时保存任务返回值，便于后台看到真实结果。
+
+        last_error 字段在成功时用来承载“最近一次执行结果”（如“写入 8 条”），
+        真正失败时则由 _record_failure_sync 写入异常信息。
+        """
         from app.core.database import SessionLocal
         from app.models.scheduled_task import ScheduledTask
 
@@ -507,7 +522,7 @@ class TaskScheduler:
             if record:
                 record.last_status = "success"
                 record.last_duration = duration
-                record.last_error = None
+                record.last_error = str(result)[:1000] if result else None
                 record.run_count = (record.run_count or 0) + 1
                 db.commit()
         finally:
